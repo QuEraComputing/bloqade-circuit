@@ -10,6 +10,7 @@ The `state`, `gate`, and `noise` modules define separate dialects.
 
 ```python
 from bloqade import squin
+from bloqade.jeff import JeffToWire, WireToJeff
 from bloqade.squin.passes.squin_to_wire import SquinToWire
 from bloqade.squin.passes.wire_to_squin import WireToSquin
 
@@ -23,6 +24,8 @@ def source():
 
 wired = SquinToWire().emit(source)
 restored = WireToSquin().emit(wired)
+jeff = WireToJeff().emit(wired)
+round_trip = WireToSquin().emit(JeffToWire().emit(jeff))
 ```
 
 ## Requirements
@@ -30,11 +33,12 @@ restored = WireToSquin().emit(wired)
 - Source functions return classical values and pass qubits through parameters.
 - Runtime indices must satisfy `0 <= index < length`, and gate operands must name distinct qubits.
 - Conversion supports indexed loops, branches, broadcasts and static calls. It rejects recursion, closures and direct iteration over qubit registers.
+- Jeff rejects noise operations and some classical operations. Runtime measurement arrays cannot return from Jeff to squin.
 
 ## Tests
 
 Expected failures name the required Kirin backports.
 
 ```sh
-uv run --locked pytest -q -rx test/squin/wire test/analysis
+uv run --locked pytest -q -rx test/squin/wire test/jeff test/analysis
 ```
