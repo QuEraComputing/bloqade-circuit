@@ -35,6 +35,12 @@ round_trip = WireToSquin().emit(JeffToWire().emit(jeff))
 - Conversion supports indexed loops, branches, broadcasts and static calls. It rejects recursion, closures and direct iteration over qubit registers.
 - Jeff rejects noise operations and some classical operations. Runtime measurement arrays cannot return from Jeff to squin.
 
+## Optional passes
+
+[`UnpackRegisters`](../passes/wire_unpack.py) expands constant-size registers where their uses permit it.
+[`merge_native_rotations`](../passes/wire_rotations.py) merges runs of native rotations in a copy of a source kernel.
+Both require an explicit call.
+
 ## Tests
 
 Expected failures name the required Kirin backports.
