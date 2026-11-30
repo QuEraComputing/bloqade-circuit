@@ -16,11 +16,7 @@ from bloqade.squin.analysis.validation.wire.boundaries import BoundaryValidation
 
 
 class StructureValidation(ValidationPass[None]):
-    """Run kirin's own structure and type checks on a method.
-
-    `WireValidation` runs this check on wire methods, and `SquinToWire` runs it on
-    source methods.
-    """
+    """Run kirin's own structure and type checks on a method."""
 
     def name(self) -> str:
         """Return the pass name that validation reports show."""

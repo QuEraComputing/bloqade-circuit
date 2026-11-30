@@ -5,7 +5,7 @@ from kirin import ir, types
 from kirin.dialects import py, func
 from kirin.ir.exception import ValidationErrorGroup
 
-from bloqade.squin.wire import stmts, kernel
+from bloqade.squin.wire import RegisterType, stmts, kernel
 from bloqade.squin.analysis.validation.wire import WireValidation
 
 
@@ -181,3 +181,37 @@ def test_packing_preserves_each_borrowed_wires_origin(swapped):
             WireValidation().check(method)
     else:
         WireValidation().check(method)
+
+
+def round_trip(*, take: bool, index: int, same_wire: bool) -> ir.Method:
+    """Build an in-out function that moves one element of its register out and back."""
+    block = ir.Block(argtypes=(types.Any, RegisterType))
+    at = py.Constant(index)
+    out = (stmts.Take if take else stmts.Borrow)(block.args[1], at.result)
+    block.stmts.extend([at, out])
+    wire = out.wire
+    if not same_wire:
+        fresh = stmts.Alloc()
+        block.stmts.extend([stmts.Free(wire), fresh])
+        wire = fresh.result
+    back = (stmts.Put if take else stmts.Release)(out.register_out, at.result, wire)
+    block.stmts.extend([back, func.Return(back.register_out)])
+    return ir.Method(
+        dialects=kernel,
+        code=func.Function(
+            sym_name="round_trip",
+            body=ir.Region(block),
+            signature=func.Signature(inputs=(RegisterType,), output=RegisterType),
+        ),
+    )
+
+
+@pytest.mark.parametrize("take", [False, True])
+@pytest.mark.parametrize("index", [0, -1])
+def test_an_element_that_comes_back_keeps_the_in_out_register(take, index):
+    WireValidation().check(round_trip(take=take, index=index, same_wire=True))
+
+
+def test_a_put_of_another_qubit_breaks_the_in_out_register():
+    with pytest.raises(ValidationErrorGroup, match="must continue in-out parameter"):
+        WireValidation().check(round_trip(take=True, index=0, same_wire=False))

@@ -314,12 +314,15 @@ def position(register: Register, index: IndexExpr) -> IndexExpr:
 def element(register: Register, index: IndexExpr) -> Place:
     """Return the place of the element at the position `index` of `register`.
 
-    The result is `Unknown` for a negative position, for a position outside the
-    known length and for a register without a root.
+    The result is `Unknown` for a register without a root and for a position outside
+    the known length. A negative constant on a register of unknown length counts from
+    the end, so the element keeps that index as its name.
     """
     at = index.constant
     size = None if register.length is None else register.length.constant
-    if register.root is None or (at is not None and at < 0):
+    if register.root is None or (
+        at is not None and at < 0 and register.length is not None
+    ):
         return Unknown()
     if size is not None and at is not None and at >= size:
         return Unknown()
@@ -667,11 +670,17 @@ class Registers(interp.MethodTable):
     def put(
         self, check: RegisterAnalysis, frame: ForwardFrame[Place], stmt: stmts.Put
     ) -> tuple[Place, ...]:
-        """Fill the taken element at the index, which makes the register a new one."""
+        """Fill the taken element at the index.
+
+        The register keeps its root if the wire is the element that left this index.
+        Any other wire makes the register a new one.
+        """
         register = frame.get(stmt.register)
         if not isinstance(register, Register):
             return (register,)
         at = position(register, check.index(stmt.index))
+        wire = frame.get(stmt.wire)
+        returns = bool(wire.roots()) and wire == element(register, at)
         message = "'put' requires a taken element at its index."
         closed = check.close_hole(stmt, register, Moved(one(at)), message)
         items = None
@@ -681,9 +690,10 @@ class Registers(interp.MethodTable):
             and 0 <= at.constant < len(closed.items)
         ):
             values = list(closed.items)
-            values[at.constant] = frame.get(stmt.wire)
+            values[at.constant] = wire
             items = tuple(values)
-        return (replace(closed, root=stmt.register_out, items=items),)
+        root = closed.root if returns else stmt.register_out
+        return (replace(closed, root=root, items=items),)
 
     @interp.impl(stmts.Length)
     def length(
