@@ -198,7 +198,13 @@ def from_borrow(node: stmts.Borrow | stmts.Take) -> tuple[ir.SSAValue, ...]:
 
 
 def from_put(node: stmts.Put) -> tuple[ir.SSAValue, ...]:
-    """Read the filled register as the list with the qubit at its index."""
+    """Read the filled register as the list with the qubit at its index.
+
+    If the qubit is the one that left this index, the register list holds the same
+    qubit references as before.
+    """
+    if puts_back(node):
+        return (node.register,)
     start = normalized_index(node.register, node.index, node)
     one = put(py.Constant(1), node).result
     stop = put(py.Add(start, one), node).result
@@ -557,6 +563,21 @@ def restores(node: stmts.PutSlice) -> bool:
         return False
     bounds = part.index.owner
     return isinstance(bounds, py_slice.Slice) and same(bounds.start, node.start)
+
+
+def puts_back(node: stmts.Put) -> bool:
+    """Check whether `node` puts back the qubit that left the register at its index.
+
+    The check reads the reference form of the wire, `register[index]`, so it holds
+    only after the rule of the `Take` ran, as `restores` describes. If the check
+    fails, the `Put` rule splices the qubit back in, which gives the same qubits.
+    """
+    item = node.wire.owner
+    return (
+        isinstance(item, py.GetItem)
+        and item.obj is node.register
+        and same(item.index, node.index)
+    )
 
 
 def same(left: ir.SSAValue, right: ir.SSAValue) -> bool:
