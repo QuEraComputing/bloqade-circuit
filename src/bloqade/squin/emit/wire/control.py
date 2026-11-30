@@ -72,36 +72,49 @@ class Regions(ssacfg.Concrete):
     """Use Kirin's region interpreter to visit each source statement in order."""
 
 
+def select_operand(
+    emit: EmitWire, frame: WireFrame, stmt: py.boolop.And | py.boolop.Or
+) -> tuple[ir.SSAValue]:
+    """Select an operand before type inference determines the result type.
+
+    Kirin declares boolean operator results as bool, even when execution returns
+    a numeric operand. Both operands already exist when this function runs.
+    """
+    lhs, rhs = (
+        emit.classical_value(frame, value) for value in frame.get_values(stmt.args)
+    )
+    if all(isinstance(use.stmt, py.Not) for use in stmt.result.uses):
+        # A consumer that applies `not` needs only the operand's truth value.
+        bits = tuple(
+            frame.push(py.Not(frame.push(py.Not(value)).result)).result
+            for value in (lhs, rhs)
+        )
+        return (frame.push(type(stmt)(*bits)).result,)
+    condition = frame.push(py.Not(lhs)).result
+    yes, no = (lhs, rhs) if isinstance(stmt, py.boolop.And) else (rhs, lhs)
+    branches = [
+        ir.Block([scf.Yield(value)], argtypes=(types.Bool,)) for value in (yes, no)
+    ]
+    return (frame.push(scf.IfElse(condition, *branches)).results[0],)
+
+
 @py.boolop.dialect.register(key="emit.squin_wire")
 class BooleanOperands(interp.MethodTable):
     """Preserve the operand values that Python's boolean operators return."""
 
     @interp.impl(py.boolop.And)
-    @interp.impl(py.boolop.Or)
-    def select(
-        self, emit: EmitWire, frame: WireFrame, stmt: py.boolop.And | py.boolop.Or
+    def and_(
+        self, emit: EmitWire, frame: WireFrame, stmt: py.boolop.And
     ) -> tuple[ir.SSAValue]:
-        """Select an operand before type inference determines the result type.
+        """Return the operand that Python's `and` gives."""
+        return select_operand(emit, frame, stmt)
 
-        Kirin declares boolean operator results as bool, even when execution returns
-        a numeric operand. Both operands already exist when this handler runs.
-        """
-        lhs, rhs = (
-            emit.classical_value(frame, value) for value in frame.get_values(stmt.args)
-        )
-        if all(isinstance(use.stmt, py.Not) for use in stmt.result.uses):
-            # A consumer that applies `not` needs only the operand's truth value.
-            bits = tuple(
-                frame.push(py.Not(frame.push(py.Not(value)).result)).result
-                for value in (lhs, rhs)
-            )
-            return (frame.push(type(stmt)(*bits)).result,)
-        condition = frame.push(py.Not(lhs)).result
-        yes, no = (lhs, rhs) if isinstance(stmt, py.boolop.And) else (rhs, lhs)
-        branches = [
-            ir.Block([scf.Yield(value)], argtypes=(types.Bool,)) for value in (yes, no)
-        ]
-        return (frame.push(scf.IfElse(condition, *branches)).results[0],)
+    @interp.impl(py.boolop.Or)
+    def or_(
+        self, emit: EmitWire, frame: WireFrame, stmt: py.boolop.Or
+    ) -> tuple[ir.SSAValue]:
+        """Return the operand that Python's `or` gives."""
+        return select_operand(emit, frame, stmt)
 
 
 @scf.dialect.register(key="emit.squin_wire")

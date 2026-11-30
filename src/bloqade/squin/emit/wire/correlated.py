@@ -2,6 +2,7 @@
 
 from kirin import ir, types
 from kirin.dialects import py, scf
+from kirin.dialects.ilist.stmts import Range
 
 from bloqade.squin.wire import stmts
 from bloqade.analysis.indices import Slice, IndexExpr
@@ -67,11 +68,9 @@ def emit_correlated(
     count = emit.length_value(frame, groups)
     zero = frame.push(py.Constant(0)).result
     one = frame.push(py.Constant(1)).result
-    from kirin.dialects.ilist.stmts import Range
-
     iterable = frame.push(Range(zero, count, one)).result
     body = WireFrame(stmt)
-    body.current_stmt = stmt
+    body.site, body.current_stmt = frame.site, stmt
     index = body.output.args.append_from(types.Int)
     current = frame.latest[groups.root]
     body.latest[groups.root] = body.output.args.append_from(current.type)
