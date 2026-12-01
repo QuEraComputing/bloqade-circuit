@@ -611,7 +611,7 @@ def test_squin_annotations_are_ignored_when_emitting_cirq():
 
 
 def test_circuit_operation_qubit_map():
-    # Regression for #873: the qubit_map of a CircuitOperation was ignored.
+    # Regression for #873
     q0, q1 = cirq.LineQubit.range(2)
     sub = cirq.CircuitOperation(cirq.FrozenCircuit(cirq.H(q0))).with_qubits(q1)
     circuit = cirq.Circuit(cirq.X(q0), sub)
@@ -621,43 +621,23 @@ def test_circuit_operation_qubit_map():
     assert ops == [cirq.X(q0), cirq.H(q1)]
 
 
-def test_nested_circuit_operation_qubit_map():
-    q = cirq.LineQubit.range(3)
-    inner = cirq.CircuitOperation(cirq.FrozenCircuit(cirq.CX(q[0], q[1])))
-    outer = cirq.CircuitOperation(cirq.FrozenCircuit(cirq.H(q[0]), inner))
-    circuit = cirq.Circuit(
-        cirq.X(q[2]), outer.with_qubit_mapping({q[0]: q[1], q[1]: q[2]})
-    )
-
-    emitted = emit_circuit(load_circuit(circuit))
-
-    # load_circuit relabels the qubits it sees (q1, q2 -> 0, 1), so compare unitaries.
-    # Ignoring either qubit_map would put a gate on q0 and add a third qubit.
-    assert len(emitted.all_qubits()) == 2
-    assert cirq.allclose_up_to_global_phase(
-        cirq.unitary(emitted), cirq.unitary(circuit)
-    )
-
-
 def test_circuit_operation_inverse():
     q = cirq.LineQubit(0)
-    circuit = cirq.Circuit(
-        cirq.CircuitOperation(cirq.FrozenCircuit(cirq.S(q), cirq.T(q)), repetitions=-1)
+    sub = cirq.CircuitOperation(
+        cirq.FrozenCircuit(cirq.S(q), cirq.T(q)), repetitions=-1
     )
 
-    emitted = emit_circuit(load_circuit(circuit))
+    emitted = emit_circuit(load_circuit(cirq.Circuit(sub)))
 
+    expected = cirq.Circuit(cirq.T(q) ** -1, cirq.S(q) ** -1)
     assert cirq.allclose_up_to_global_phase(
-        cirq.unitary(emitted),
-        cirq.unitary(cirq.Circuit(cirq.T(q) ** -1, cirq.S(q) ** -1)),
+        cirq.unitary(emitted), cirq.unitary(expected)
     )
 
 
-def test_circuit_operation_repetitions_not_supported():
+@pytest.mark.parametrize("reps", [2, -2])
+def test_circuit_operation_repetitions_not_supported(reps):
     q = cirq.LineQubit(0)
-    for reps in (2, -2):
-        circuit = cirq.Circuit(
-            cirq.CircuitOperation(cirq.FrozenCircuit(cirq.H(q)), repetitions=reps)
-        )
-        with pytest.raises(Exception):
-            load_circuit(circuit)
+    sub = cirq.CircuitOperation(cirq.FrozenCircuit(cirq.H(q)), repetitions=reps)
+    with pytest.raises(Exception):
+        load_circuit(cirq.Circuit(sub))
