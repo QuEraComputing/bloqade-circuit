@@ -672,10 +672,7 @@ class Squin(lowering.LoweringABC[cirq.Circuit]):
                 "Repetitions of circuit operatiosn not yet supported"
             )
 
-        # `node.circuit` is the template circuit. `mapped_circuit` applies the
-        # operation's qubit_map, measurement_key_map and param_resolver, and inverts
-        # the circuit for repetitions=-1. deep=False leaves nested CircuitOperations
-        # to be mapped when they are visited.
+        # node.circuit ignores qubit_map and repetitions=-1; mapped_circuit applies both
         return self.visit(state, node.mapped_circuit(deep=False))
 
     def visit_BitFlipChannel(
