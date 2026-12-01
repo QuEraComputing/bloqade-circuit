@@ -667,12 +667,16 @@ class Squin(lowering.LoweringABC[cirq.Circuit]):
                 f"Cannot lower CircuitOperation with non-integer repetitions: {node}"
             )
 
-        if reps > 1:
+        if abs(reps) > 1:
             raise lowering.BuildError(
                 "Repetitions of circuit operatiosn not yet supported"
             )
 
-        return self.visit(state, node.circuit)
+        # `node.circuit` is the template circuit. `mapped_circuit` applies the
+        # operation's qubit_map, measurement_key_map and param_resolver, and inverts
+        # the circuit for repetitions=-1. deep=False leaves nested CircuitOperations
+        # to be mapped when they are visited.
+        return self.visit(state, node.mapped_circuit(deep=False))
 
     def visit_BitFlipChannel(
         self, state: lowering.State[cirq.Circuit], node: cirq.BitFlipChannel
