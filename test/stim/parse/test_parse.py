@@ -120,3 +120,25 @@ def test_mpp():
     # test roundtrip
     out = codegen(mt)
     assert out.strip() == "MPP(0.20000000) X1*!Y2 !Z1*Z2"
+
+
+@pytest.mark.parametrize(
+    "prep,meas",
+    [
+        ("R 0 1\nX 0", "M !0"),
+        ("R 0 1\nX 0", "MZ !0 1"),
+        ("RX 0 1\nZ 0", "MX !0"),
+        ("RY 0 1\nX 0", "MY !0"),
+        ("RX 0 1\nZ 0", "MXX !0 1"),
+        ("RY 0 1\nX 0", "MYY !0 !1"),
+        ("R 0 1\nX 0", "MZZ 0 !1"),
+    ],
+)
+def test_inverted_measure_targets_preserve_semantics(prep: str, meas: str):
+    import stim
+
+    src = stim.Circuit(f"{prep}\n{meas}\nDETECTOR rec[-1]")
+    out = stim.Circuit(codegen(loads(str(src))))
+
+    assert out.reference_sample().tolist() == src.reference_sample().tolist()
+    assert out.detector_error_model() == src.detector_error_model()
