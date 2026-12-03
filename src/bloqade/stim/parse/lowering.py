@@ -358,11 +358,12 @@ class Stim(lowering.LoweringABC[Node]):
     def _visit_measure(
         self, state: lowering.State[Node], name: str, node
     ) -> ir.Statement:
+        targets = node.targets_copy()
+        inverted = tuple(targ.is_inverted_result_target for targ in targets)
         return getattr(collapse, name)(
             p=self._get_optional_float_arg_ssa(state, node.gate_args_copy()),
-            targets=self._get_multiple_qubit_or_rec_ssa(
-                state, node, node.targets_copy()
-            ),
+            targets=self._get_multiple_qubit_or_rec_ssa(state, node, targets),
+            inverted=inverted if any(inverted) else (),
         )
 
     def visit_MX(

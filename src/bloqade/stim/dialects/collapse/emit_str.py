@@ -10,6 +10,7 @@ from .stmts.measure import Measurement
 
 @dialect.register(key="emit.stim")
 class EmitStimCollapseMethods(MethodTable):
+    """Stim text emission for collapse (measurement and reset) statements."""
 
     meas_map: dict[str, str] = {
         stmts.MX.name: "MX",
@@ -27,9 +28,12 @@ class EmitStimCollapseMethods(MethodTable):
     @impl(stmts.MYY)
     @impl(stmts.MZZ)
     def get_measure(self, emit: EmitStimMain, frame: EmitStimFrame, stmt: Measurement):
+        """Emit a Pauli measurement, prefixing inverted targets with `!`."""
 
         probability: str = frame.get(stmt.p)
         targets: tuple[str, ...] = frame.get_values(stmt.targets)
+        inverted = stmt.inverted or (False,) * len(targets)
+        targets = tuple(f"!{t}" if inv else t for t, inv in zip(targets, inverted))
 
         out = f"{self.meas_map[stmt.name]}({probability}) " + " ".join(targets)
         frame.write_line(out)
@@ -46,6 +50,7 @@ class EmitStimCollapseMethods(MethodTable):
     @impl(stmts.RY)
     @impl(stmts.RZ)
     def get_reset(self, emit: EmitStimMain, frame: EmitStimFrame, stmt: Reset):
+        """Emit a reset instruction."""
 
         targets: tuple[str, ...] = frame.get_values(stmt.targets)
 
@@ -58,6 +63,7 @@ class EmitStimCollapseMethods(MethodTable):
     def pp_measure(
         self, emit: EmitStimMain, frame: EmitStimFrame, stmt: stmts.PPMeasurement
     ):
+        """Emit a Pauli product measurement (MPP)."""
         probability: str = frame.get(stmt.p)
         targets: tuple[str, ...] = tuple(
             targ.upper() for targ in frame.get_values(stmt.targets)
