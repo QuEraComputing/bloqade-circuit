@@ -1,4 +1,4 @@
-from .stdlib import broadcast as broadcast
+from .stdlib import broadcast as broadcast  # noqa: D104
 from ._prelude import kernel as kernel
 from .stdlib.simple import (
     h as h,
@@ -23,4 +23,7 @@ from .stdlib.simple import (
     phased_xz as phased_xz,
     sqrt_x_adj as sqrt_x_adj,
     sqrt_y_adj as sqrt_y_adj,
+)
+from .analysis.validation.simple_nocloning import (  # noqa: F401
+    impls as simple_nocloning_impls,
 )
