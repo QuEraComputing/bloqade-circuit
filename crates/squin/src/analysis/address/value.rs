@@ -104,6 +104,13 @@ impl Widen for Address {
 }
 
 impl QuantumValue for Address {
+    fn tensor_offset(shape: crate::Shape, coordinates: &[Self]) -> Self {
+        let values: Option<Vec<_>> = coordinates.iter().map(Address::integer).collect();
+        values
+            .and_then(|values| shape.checked_index(&values))
+            .map_or(Address::Top, Address::Int)
+    }
+
     fn qubit(site: Statement, offset: u32) -> Self {
         Address::Wire(QubitId { site, offset })
     }

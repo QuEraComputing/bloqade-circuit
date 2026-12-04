@@ -2,21 +2,19 @@
 
 use kirin::prelude::*;
 
-use crate::ir::types::{Length, SquinType};
+use crate::ir::types::{Element, Shape, SquinType, TensorType};
 
 /// Give a type rule the types of the program and collect its findings.
 ///
 /// The verifier implements this trait. A statement uses the provided methods,
 /// which build on the required ones.
 pub trait TypeCheck {
+    fn integer_constant(&self, _value: SSAValue) -> Option<i64> {
+        None
+    }
+
     /// Return the type of `value`.
     fn ty(&self, value: SSAValue) -> SquinType;
-
-    /// Return the values that the terminator of `block` passes on.
-    fn yields(&self, block: Block) -> Vec<SSAValue>;
-
-    /// Return the arguments of `block`.
-    fn arguments(&self, block: Block) -> Vec<SSAValue>;
 
     /// Return the ports of the graph `graph`, in order.
     fn ports(&self, graph: DiGraph) -> Vec<SSAValue>;
@@ -24,14 +22,17 @@ pub trait TypeCheck {
     /// Return the values that the graph `graph` yields, in order.
     fn graph_yields(&self, graph: DiGraph) -> Vec<SSAValue>;
 
-    /// Return the blocks of the function body `body`, with the entry block first.
-    fn body_blocks(&self, body: CFG) -> Vec<Block>;
+    /// Return the number of edge ports of the graph `graph`, which come before its captures.
+    fn edge_port_count(&self, graph: DiGraph) -> usize;
 
     /// Record that `value` has another type than the type `expected` names.
     fn report_type(&mut self, value: SSAValue, expected: String);
 
-    /// Record that a block passes on `found` values where `expected` must arrive.
+    /// Record that a statement passes `found` values where `expected` must arrive.
     fn report_arity(&mut self, expected: usize, found: usize);
+
+    /// Record that a loop has `results` results and its graph carries `carried` edge ports.
+    fn report_carried(&mut self, carried: usize, results: usize);
 
     /// Record that `value` has another type than the type `expected` names.
     fn fail(&mut self, value: impl Into<SSAValue>, expected: impl Into<String>) {
@@ -44,6 +45,19 @@ pub trait TypeCheck {
             self.report_arity(expected, found);
         }
         expected == found
+    }
+
+    /// Return whether the loop graph `body` carries one edge port for each of `results`, and record a violation if it does not.
+    ///
+    /// `leading` counts the edge ports before the carried ones, such as the
+    /// index of a `for`. An edge port after them would receive the same
+    /// input on every run, so a wire there would have one use for each run.
+    fn carries(&mut self, body: DiGraph, leading: usize, results: usize) -> bool {
+        let carried = self.edge_port_count(body).saturating_sub(leading);
+        if carried != results {
+            self.report_carried(carried, results);
+        }
+        carried == results
     }
 
     /// Require `value` to fit `expected` and keep its ownership rule.
@@ -83,14 +97,23 @@ pub trait TypeCheck {
 
     /// Require `value` to be a register with every element in place.
     fn whole(&mut self, value: impl Into<SSAValue>) {
-        self.expect(value, SquinType::register(Length::Any));
+        let value = value.into();
+        if let Some((_, lent)) = self.register(value)
+            && lent != 0
+        {
+            self.fail(value, "a wire tensor with all its elements in place");
+        }
     }
 
     /// Return the length and the lent count of `value` if it is a register.
-    fn register(&mut self, value: impl Into<SSAValue>) -> Option<(Length, u32)> {
+    fn register(&mut self, value: impl Into<SSAValue>) -> Option<(Shape, u32)> {
         let value = value.into();
         match self.ty(value) {
-            SquinType::Register { len, lent } => Some((len, lent)),
+            SquinType::Tensor(TensorType {
+                element: Element::Wire,
+                shape,
+                lent,
+            }) => Some((shape, lent)),
             _ => {
                 self.fail(value, "a register");
                 None
@@ -113,30 +136,26 @@ pub trait TypeCheck {
         }
     }
 
-    /// Check the entry arguments and the return values against the function signature.
-    fn function(&mut self, body: CFG, signature: &Signature<SquinType>) {
-        let blocks = self.body_blocks(body);
-        let Some(&entry) = blocks.first() else {
-            self.arity(1, 0);
-            return;
-        };
-        let arguments = self.arguments(entry);
-        if self.arity(signature.params().len(), arguments.len()) {
-            for (argument, expected) in arguments.iter().zip(signature.params()) {
-                self.exact(*argument, *expected);
+    /// Check the ports and the yield of the kernel graph `body` against its signature.
+    fn kernel(&mut self, body: DiGraph, signature: &Signature<SquinType>) {
+        let ports = self.ports(body);
+        if self.arity(signature.params().len(), ports.len()) {
+            for (port, expected) in ports.iter().zip(signature.params()) {
+                self.exact(*port, *expected);
             }
         }
-        for block in blocks {
-            let returned = self.yields(block);
-            if self.arity(1, returned.len()) {
-                self.expect(returned[0], *signature.ret());
+        let returned = self.graph_yields(body);
+        let expected = signature.ret().returns();
+        if self.arity(expected.len(), returned.len()) {
+            for (value, ty) in returned.iter().zip(expected) {
+                self.expect(*value, ty);
             }
         }
     }
 }
 
 /// Check whether execution can pass a value from `source` to `target`.
-fn fits(source: SquinType, target: SquinType) -> bool {
+pub(super) fn fits(source: SquinType, target: SquinType) -> bool {
     // Bottom describes a value that execution cannot produce.
     // The evaluator copies non-linear values, so a type change must preserve the ownership rule.
     source != SquinType::Bottom

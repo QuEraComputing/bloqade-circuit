@@ -1,0 +1,65 @@
+//! Check the types of the noise statements.
+
+use kirin::prelude::*;
+use kirin_arith::ArithType;
+
+use super::{TypeCheck, Typed};
+use crate::ir::dialects::noise::for_each_channel;
+use crate::ir::dialects::noise::*;
+use crate::ir::traits::Threads;
+use crate::ir::types::SquinType;
+
+/// Require each probability of a channel to be an `f64` and each wire to be a `Wire`.
+macro_rules! typed {
+    ($($name:ident($($probability:ident),+);)+) => {
+        $(impl Typed for $name {
+            fn check<C: TypeCheck>(&self, typing: &mut C) {
+                let probabilities: &[SSAValue] = &[$(self.$probability),+];
+                typing.each(probabilities.iter().copied(), SquinType::Number(ArithType::F64));
+                for (wire, wire_out) in self.threads() {
+                    typing.expect(wire, SquinType::Wire);
+                    typing.expect(wire_out, SquinType::Wire);
+                }
+            }
+        })+
+    };
+}
+
+for_each_channel!(typed);
+
+delegate!(NoiseOp {
+    Depolarize,
+    Depolarize2,
+    PauliChannel,
+    PauliChannel2,
+    QubitLoss,
+    QubitLeakage,
+    CorrelatedLoss,
+});
+
+/// Require 15 `f64` probabilities and two wires.
+impl Typed for PauliChannel2 {
+    fn check<C: TypeCheck>(&self, typing: &mut C) {
+        typing.arity(15, self.probabilities.len());
+        let float = SquinType::Number(ArithType::F64);
+        typing.each(self.probabilities.iter().copied(), float);
+        wires(self, typing);
+    }
+}
+
+/// Require an `f64` probability and one output wire for each input wire.
+impl Typed for CorrelatedLoss {
+    fn check<C: TypeCheck>(&self, typing: &mut C) {
+        typing.expect(self.p, SquinType::Number(ArithType::F64));
+        typing.arity(self.wires.len(), self.wires_out.len());
+        wires(self, typing);
+    }
+}
+
+/// Require each linear operand of `channel` and its result to be a `Wire`.
+fn wires<C: TypeCheck>(channel: &impl Threads, typing: &mut C) {
+    for (wire, wire_out) in channel.threads() {
+        typing.expect(wire, SquinType::Wire);
+        typing.expect(wire_out, SquinType::Wire);
+    }
+}

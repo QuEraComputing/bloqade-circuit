@@ -1,0 +1,32 @@
+%YAML 1.2
+---
+# Color Kirin IR text, such as the squin kernels in .kirin files, for bat.
+name: Kirin
+file_extensions: [kirin]
+scope: source.kirin
+contexts:
+  main:
+    - match: '//.*$'
+      scope: comment.line.double-slash.kirin
+    - match: '%[\w]+'
+      scope: variable.parameter.ssa.kirin
+    - match: '\^[\w]+'
+      scope: entity.name.tag.block.kirin
+    - match: '@[\w]+'
+      scope: entity.name.function.symbol.kirin
+    - match: '\b(stage|specialize|fn|cfg|block|digraph|capture|iter_args|call|named)\b'
+      scope: storage.type.kirin
+    - match: '\b(if|while|for|step|then|else|do|yield)\b'
+      scope: keyword.control.kirin
+    - match: '\b(x|y|z|h|s|s_dag|t|t_dag|sqrt_x|sqrt_x_dag|sqrt_y|sqrt_y_dag|rx|ry|rz|u3|cx|cy|cz)\b'
+      scope: support.function.gate.kirin
+    - match: '\b(alloc|free|measure|reset|alloc_register|free_register|measure_register|borrow|release|replace|tensor\.(new|get|set|len|offset|update)|depolarize2|depolarize|pauli_channel2|pauli_channel|qubit_loss|qubit_leakage|correlated_loss|is_zero|is_one|is_lost)\b'
+      scope: entity.name.function.quantum.kirin
+    - match: '\b(constant|add|sub|mul|div|rem|neg|eq|ne|lt|le|gt|ge|and|or|xor|not)\b'
+      scope: keyword.operator.word.kirin
+    - match: '\b([A-Z]\w*|i64|f64|bool)\b'
+      scope: support.type.kirin
+    - match: '-?\b[0-9]+(\.[0-9]+)?\b'
+      scope: constant.numeric.kirin
+    - match: '->'
+      scope: keyword.operator.arrow.kirin

@@ -3,6 +3,7 @@
 mod common;
 
 use kirin::prelude::*;
+use squin::SquinStage;
 use squin::rewrite::passes;
 use squin::{Squin, verify};
 
@@ -10,9 +11,9 @@ use squin::{Squin, verify};
 fn simplify(body: &str) -> (usize, String) {
     let mut pipeline = common::kernel("", body);
     let stage = pipeline.stage_by_name("kernel").expect("the stage exists");
-    assert!(verify(pipeline.stage(stage).unwrap()).is_ok());
+    assert!(verify(pipeline.stage(stage).and_then(SquinStage::squin).unwrap()).is_ok());
     let rewrites = passes::simplify(&mut pipeline, stage).expect("the pass succeeds");
-    let rewritten: &StageInfo<Squin> = pipeline.stage(stage).unwrap();
+    let rewritten: &StageInfo<Squin> = pipeline.stage(stage).and_then(SquinStage::squin).unwrap();
     if let Err(violations) = verify(rewritten) {
         panic!("{violations:?}\n{}", pipeline.sprint());
     }
@@ -22,16 +23,13 @@ fn simplify(body: &str) -> (usize, String) {
 /// Return a kernel that applies `first` and then `second` to one qubit and measures it.
 fn one_qubit(first: &str, second: &str) -> String {
     format!(
-        "%a0 = alloc;
-         %a1, %m = circuit %a0 digraph ^g(%a: Wire) {{
-           %a2 = {first} %a;
-           %a3 = {second} %a2;
-           %a4, %r = measure %a3;
-           yield %a4, %r;
-         }} -> Wire, MeasurementResult;
-         free %a1;
+        "         %a = alloc;
+         %a2 = {first} %a;
+         %a3 = {second} %a2;
+         %a4, %r = measure %a3;
+         free %a4;
          %n = constant 0 -> Int;
-         ret %n;"
+         yield %n;"
     )
 }
 
@@ -64,21 +62,21 @@ fn every_one_qubit_inverse_pair_cancels() {
 fn every_self_inverse_two_qubit_gate_cancels() {
     for gate in ["cx", "cy", "cz"] {
         let body = format!(
-            "%c0 = alloc;
-             %t0 = alloc;
-             %c1, %t1 = circuit %c0, %t0 digraph ^g(%c: Wire, %t: Wire) {{
-               %c2, %t2 = {gate} %c, %t;
-               %c3, %t3 = {gate} %c2, %t2;
-               yield %c3, %t3;
-             }} -> Wire, Wire;
-             free %c1;
-             free %t1;
+            "%c = alloc;
+             %t = alloc;
+             %c2, %t2 = {gate} %c, %t;
+             %c3, %t3 = {gate} %c2, %t2;
+             free %c3;
+             free %t3;
              %n = constant 0 -> Int;
-             ret %n;"
+             yield %n;"
         );
         let (rewrites, text) = simplify(&body);
         assert_eq!(rewrites, 1, "{gate}\n{text}");
-        assert!(text.contains("yield %c, %t;"), "{text}");
+        assert!(
+            text.contains("free %c;") && text.contains("free %t;"),
+            "{text}"
+        );
     }
 }
 
@@ -93,15 +91,12 @@ fn two_rotations_about_x_or_y_merge() {
     for axis in ["rx", "ry"] {
         let body = format!(
             "%x = constant 0.25 -> Float;
-             %a0 = alloc;
-             %a1 = circuit %a0, %x digraph ^g(%a: Wire) capture(%x: Float) {{
-               %a2 = {axis}(%x) %a;
-               %a3 = {axis}(%x) %a2;
-               yield %a3;
-             }} -> Wire;
-             free %a1;
+             %a = alloc;
+             %a2 = {axis}(%x) %a;
+             %a3 = {axis}(%x) %a2;
+             free %a3;
              %n = constant 0 -> Int;
-             ret %n;"
+             yield %n;"
         );
         let (rewrites, text) = simplify(&body);
         assert_eq!(rewrites, 1, "{axis}\n{text}");
@@ -113,15 +108,12 @@ fn two_rotations_about_x_or_y_merge() {
 #[test]
 fn rotations_about_different_axes_stay() {
     let body = "%x = constant 0.25 -> Float;
-                %a0 = alloc;
-                %a1 = circuit %a0, %x digraph ^g(%a: Wire) capture(%x: Float) {
-                  %a2 = rx(%x) %a;
-                  %a3 = rz(%x) %a2;
-                  yield %a3;
-                } -> Wire;
-                free %a1;
+                %a = alloc;
+                %a2 = rx(%x) %a;
+                %a3 = rz(%x) %a2;
+                free %a3;
                 %n = constant 0 -> Int;
-                ret %n;";
+                yield %n;";
     let (rewrites, text) = simplify(body);
     assert_eq!(rewrites, 0, "{text}");
 }

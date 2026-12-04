@@ -1,0 +1,17 @@
+stage @kernel fn @main() -> Tensor[MeasurementResult; 2, 3];
+
+specialize @kernel fn @main() -> Tensor[MeasurementResult; 2, 3] digraph ^main() {
+  %size = constant 6 -> Int;
+  %zero = constant 0 -> Int;
+  %one = constant 1 -> Int;
+  %two = constant 2 -> Int;
+  %grid = alloc_register %size -> Tensor[Wire; 2, 3];
+  %out = tensor.update %grid [(%zero, %two), (%one, %zero)] do digraph ^pair(%a: Wire, %b: Wire) {
+    %first = h %a;
+    %left, %right = cx %first, %b;
+    yield %left, %right;
+  } -> Tensor[Wire; 2, 3];
+  %done, %bits = measure_register %out -> Tensor[Wire; 2, 3], Tensor[MeasurementResult; 2, 3];
+  free_register %done;
+  yield %bits;
+}

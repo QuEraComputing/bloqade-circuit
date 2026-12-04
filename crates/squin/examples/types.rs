@@ -19,10 +19,7 @@ fn main() {
     assert_eq!(two.meet(&three), SquinType::Bottom);
     println!("The meet of {two} and {three} is {}.", two.meet(&three));
 
-    let borrowed = SquinType::Register {
-        len: Length::Known(2),
-        lent: 1,
-    };
+    let borrowed = SquinType::wire_tensor(Length::Known(2), 1);
     assert!(!borrowed.is_subseteq(&two));
     let text = borrowed.to_string();
     assert_eq!(parse_ast::<SquinType>(&text).unwrap(), borrowed);

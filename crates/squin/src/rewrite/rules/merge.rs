@@ -23,7 +23,7 @@ use kirin_wildcard::rewrite_rule;
 
 use super::Stage;
 use crate::ir::Squin;
-use crate::ir::dialects::gate::{Gate, Rx, Ry, Rz};
+use crate::ir::dialects::gate::{Gate, Rotation, RotationName};
 use crate::ir::types::SquinType;
 use crate::rewrite::insert_near;
 
@@ -65,10 +65,11 @@ fn merged(
 
 /// Write one rule for each rotation axis, and the list of those rules.
 ///
-/// An entry `name: Rotation::op, native` merges two `Rotation` statements.
-/// The native action `native` builds the new `Rotation` statement.
+/// An entry `name: Axis, op, native` merges two rotations about `Axis`,
+/// which the pattern names `Rotation::op`. The native action `native` builds
+/// the new rotation.
 macro_rules! rotation_rules {
-    ($($rule:ident: $gate:ident::$op:ident, $native:ident;)+) => {
+    ($($rule:ident: $axis:ident, $op:ident, $native:ident;)+) => {
         $(
             fn $native(
                 rewriter: &mut Rewriter<'_, Squin>,
@@ -77,14 +78,17 @@ macro_rules! rotation_rules {
                 wire: SSAValue,
                 root: SSAValue,
             ) -> Result<SSAValue, RewriteError> {
-                let make = |angle, wire, wire_out| Gate::$gate($gate { angle, wire, wire_out });
+                let make = |angle, wire, wire_out| {
+                    let name = RotationName::$axis;
+                    Gate::Rotation(Rotation { name, angle, wire, wire_out })
+                };
                 merged(rewriter, [first, second, wire, root], make)
             }
 
             #[rewrite_rule(language = Squin)]
             fn $rule() {
-                let g = op![$gate::$op(x, w)];
-                let r = op![$gate::$op(y, g)];
+                let g = op![Rotation::$op(x, w)];
+                let r = op![Rotation::$op(y, g)];
                 is_used(r);
                 rewrite!(r, {
                     let output = $native(x, y, w, r)?;
@@ -101,7 +105,7 @@ macro_rules! rotation_rules {
 }
 
 rotation_rules! {
-    rx_rx: Rx::rx, merged_rx;
-    ry_ry: Ry::ry, merged_ry;
-    rz_rz: Rz::rz, merged_rz;
+    rx_rx: Rx, rx, merged_rx;
+    ry_ry: Ry, ry, merged_ry;
+    rz_rz: Rz, rz, merged_rz;
 }

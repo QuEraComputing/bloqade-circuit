@@ -1,4 +1,4 @@
-//! Merge the phase rotations of a `circuit` graph that act on the same parity of qubits.
+//! Merge the phase rotations of a graph that act on the same parity of qubits.
 //!
 //! The pass follows the idea of phase folding by Amy, Maslov and Mosca. It
 //! gives each qubit that enters a run of gates a fresh path variable. An `x`
@@ -26,10 +26,8 @@ use kirin::prelude::*;
 use crate::ir::{Squin, query};
 use kirin::ir::RewriteError;
 
-/// Merge the phase rotations of every `circuit` graph and return the number
-/// of gates that the pass removed.
-///
-/// The verifier keeps every gate in a graph, so the pass reads the graphs only.
+/// Merge the phase rotations of every graph and return the number of gates
+/// that the pass removed.
 pub fn apply(rewriter: &mut Rewriter<'_, Squin>) -> Result<usize, RewriteError> {
     let mut removed = 0;
     for graph in query::all_graphs(rewriter.stage()) {

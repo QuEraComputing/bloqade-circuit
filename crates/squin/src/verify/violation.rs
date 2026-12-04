@@ -1,6 +1,6 @@
 use std::fmt;
 
-use kirin::prelude::{Block, DiGraph, SSAValue};
+use kirin::prelude::{DiGraph, SSAValue};
 
 use crate::ir::types::SquinType;
 
@@ -8,26 +8,16 @@ use crate::ir::types::SquinType;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Rule {
-    /// An operand uses a value outside its scope or before its definition.
+    /// A graph reads a value of another graph, or its nodes read each other in a cycle.
     Scope,
-    /// A block has a terminator that its owner cannot execute.
-    Terminator,
     /// A statement has an operand or a result of the wrong type.
     Type,
     /// A wire, a register or a slot has a number of uses other than one.
     SingleUse,
-    /// A nested block reads a linear value of an outer block. A linear value
-    /// enters an arm only as an input of a `conditional`, and it enters a loop
-    /// body only as a carried value.
+    /// A capture holds a linear value, or a kernel graph has a capture.
     Capture,
-    /// A slot leaves the block of its `borrow`.
-    SlotScope,
-    /// A qubit or a register arrives at a place that belongs to another one.
-    Origin,
-    /// Two open borrows of one register can take the same element.
-    Distinct,
-    /// A gate sits in a block, or control flow sits in the graph of a `circuit`.
-    Placement,
+    /// A named call requires one live kernel specialization. A kernel cannot call itself.
+    Call,
 }
 
 /// Hold an SSA value with its name in the program text, such as `%r1`.
@@ -47,80 +37,55 @@ impl fmt::Display for Named {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum Violation {
-    #[error("{value} has no visible definition before this use.")]
-    OutOfScope { value: Named },
-    #[error("The block {block} must end with {expected}.")]
-    Terminator {
-        block: Block,
-        expected: &'static str,
-    },
+    #[error(
+        "A graph reads {value} from another graph. Pass it as an input of the statement that owns the graph."
+    )]
+    OuterRead { value: Named },
+    #[error("The graph {graph} has a cycle, so its nodes have no order to run in.")]
+    GraphCycle { graph: DiGraph },
     #[error("{value} has the type {found}, and its statement needs {expected}.")]
     Type {
         value: Named,
         found: SquinType,
         expected: String,
     },
-    #[error("A block passes on {found} values where {expected} must arrive.")]
+    #[error("A statement passes {found} values where {expected} must arrive.")]
     Arity { expected: usize, found: usize },
+    #[error(
+        "A loop has {results} results, and its graph carries {carried} edge ports. Give the loop one result for each carried edge port."
+    )]
+    Carried { carried: usize, results: usize },
     #[error("{value} has the linear type {ty} and {uses} uses.")]
     Uses {
         value: Named,
         ty: SquinType,
         uses: usize,
     },
-    #[error(
-        "An arm reads the linear value {value} from an outer block. Pass it as an input of a `conditional`."
-    )]
-    ArmCapture { value: Named },
-    #[error("{value} enters a loop body from outside the loop.")]
-    LoopCapture { value: Named },
-    #[error("{slot} is a slot that leaves the block of its `borrow`.")]
-    SlotEscapes { slot: Named },
-    #[error("{wire} fills {slot}, and it carries another qubit.")]
-    WrongQubit { wire: Named, slot: Named },
-    #[error("{slot} names an element of another register than {register}.")]
-    WrongRegister { slot: Named, register: Named },
-    #[error("A loop body moves {value} to another position of its yield.")]
-    LoopMoves { value: Named },
-    #[error("The borrows at {first} and {second} of one register can take the same element.")]
-    SameElement { first: Named, second: Named },
-    #[error("The verifier cannot find the indices of every open borrow of {register}.")]
-    UnknownBorrows { register: Named },
-    #[error(
-        "A `circuit` graph reads {value} from an outer block. Declare it in the `capture(...)` list of the graph and pass it as an input."
-    )]
-    OuterRead { value: Named },
-    #[error(
-        "The capture {value} of a `circuit` graph has the linear type {ty}. Pass it as a port of the graph."
-    )]
+    #[error("The capture {value} has the linear type {ty}. Pass it as an edge port of the graph.")]
     LinearCapture { value: Named, ty: SquinType },
-    #[error("The graph {graph} has a cycle, so its nodes have no order to run in.")]
-    GraphCycle { graph: DiGraph },
-    #[error("{site} must sit in {expected}.")]
-    Misplaced {
-        site: String,
-        expected: &'static str,
-    },
+    #[error("A call runs {callee}, which is no kernel of the stage.")]
+    UnknownCallee { callee: String },
+    #[error(transparent)]
+    AmbiguousCallee(#[from] crate::ir::query::AmbiguousCallee),
+    #[error("The kernel {function} reaches itself through its calls. A kernel cannot call itself.")]
+    Recursion { function: String },
+    #[error("The kernel graph has the capture {value}. A kernel receives its arguments as ports.")]
+    KernelCapture { value: Named },
 }
 
 impl Violation {
     /// Return the rule that the program breaks.
     pub fn rule(&self) -> Rule {
         match self {
-            Violation::OutOfScope { .. } | Violation::GraphCycle { .. } => Rule::Scope,
-            Violation::Terminator { .. } => Rule::Terminator,
-            Violation::Type { .. } | Violation::Arity { .. } => Rule::Type,
+            Violation::OuterRead { .. } | Violation::GraphCycle { .. } => Rule::Scope,
+            Violation::Type { .. } | Violation::Arity { .. } | Violation::Carried { .. } => {
+                Rule::Type
+            }
             Violation::Uses { .. } => Rule::SingleUse,
-            Violation::ArmCapture { .. }
-            | Violation::LoopCapture { .. }
-            | Violation::OuterRead { .. }
-            | Violation::LinearCapture { .. } => Rule::Capture,
-            Violation::SlotEscapes { .. } => Rule::SlotScope,
-            Violation::WrongQubit { .. }
-            | Violation::WrongRegister { .. }
-            | Violation::LoopMoves { .. } => Rule::Origin,
-            Violation::SameElement { .. } | Violation::UnknownBorrows { .. } => Rule::Distinct,
-            Violation::Misplaced { .. } => Rule::Placement,
+            Violation::LinearCapture { .. } | Violation::KernelCapture { .. } => Rule::Capture,
+            Violation::UnknownCallee { .. }
+            | Violation::AmbiguousCallee(_)
+            | Violation::Recursion { .. } => Rule::Call,
         }
     }
 }

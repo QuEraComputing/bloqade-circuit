@@ -1,44 +1,59 @@
 mod common;
 
 use kirin::prelude::*;
-use squin::Rule;
+use squin::{Rule, Violation};
 
 fn program(body: &str) -> String {
     format!(
         "stage @kernel fn @main() -> Int;
-         specialize @kernel fn @main() -> Int cfg {{ ^entry() {{ {body} }} }}"
+         specialize @kernel fn @main() -> Int digraph ^main() {{ {body} }}"
     )
 }
 
+fn violations(body: &str) -> Vec<Violation> {
+    match common::check(&program(body)) {
+        Err(common::Rejected::Invalid(found)) => found,
+        Err(error) => panic!("the kernel must parse: {error:?}"),
+        Ok(_) => panic!("the verifier must reject the kernel"),
+    }
+}
+
 fn rejects(body: &str) {
-    assert!(matches!(
-        common::check(&program(body)),
-        Err(common::Rejected::Invalid(_))
-    ));
+    violations(body);
 }
 
 #[test]
-fn a_value_cannot_cross_between_conditional_arms() {
-    rejects(
+fn a_value_cannot_cross_between_if_arms() {
+    let found = common::check(&program(
         "%c = constant false -> Bool;
-         %v = if %c then block ^then() {
+         %v = if %c () then digraph ^then() {
            %x = constant 7 -> Int;
            yield %x;
-         } else block ^else() { yield %x; } -> Int;
-         ret %v;",
+         } else digraph ^else() { yield %x; } -> Int;
+         yield %v;",
+    ));
+    // The read names no value in its scope, so the parser rejects the text before the verifier runs.
+    assert!(
+        matches!(found, Err(common::Rejected::Parse(_))),
+        "the parser must reject the kernel"
     );
 }
 
 #[test]
 fn a_value_cannot_escape_a_loop_body() {
-    rejects(
+    let found = common::check(&program(
         "%z = constant 0 -> Int;
          %o = constant 1 -> Int;
-         for %z in %z..%z step %o iter_args() do block ^body(%k: Int) {
+         for %z..%z step %o () do digraph ^body(%k: Int) {
            %x = constant 7 -> Int;
            yield;
          };
-         ret %x;",
+         yield %x;",
+    ));
+    // The read names no value in its scope, so the parser rejects the text before the verifier runs.
+    assert!(
+        matches!(found, Err(common::Rejected::Parse(_))),
+        "the parser must reject the kernel"
     );
 }
 
@@ -48,78 +63,64 @@ fn a_loop_body_requires_an_integer_index() {
         rejects(&format!(
             "%z = constant 0 -> Int;
              %o = constant 1 -> Int;
-             for %z in %z..%o step %o iter_args() do block ^body({arguments}) {{ yield; }};
-             ret %z;"
+             for %z..%o step %o () do digraph ^body({arguments}) {{ yield; }};
+             yield %z;"
         ));
     }
 }
 
 #[test]
-fn a_loop_cannot_consume_a_wire_as_its_index_operand() {
+fn a_loop_cannot_take_a_wire_as_a_bound() {
     rejects(
         "%z = constant 0 -> Int;
          %o = constant 1 -> Int;
          %a = alloc;
-         for %a in %z..%o step %o iter_args() do block ^body(%k: Int) { yield; };
-         ret %z;",
+         for %a..%o step %o () do digraph ^body(%k: Int) { yield; };
+         yield %z;",
     );
 }
 
 #[test]
-fn conditional_arms_require_no_arguments() {
-    rejects(
+fn if_arms_must_take_every_input() {
+    let found = violations(
         "%c = constant true -> Bool;
          %n = constant 0 -> Int;
-         %x = if %c then block ^then(%p: Int) { yield %p; }
-         else block ^else() { yield %n; } -> Int;
-         ret %x;",
+         %x = if %c (%n) then digraph ^then(%p: Int) { yield %p; }
+         else digraph ^else() { %m = constant 1 -> Int; yield %m; } -> Int;
+         yield %x;",
+    );
+    assert!(
+        matches!(found.as_slice(), [Violation::Arity { .. }]),
+        "{found:?}"
     );
 }
 
 #[test]
-fn nested_blocks_require_yield_terminators() {
-    rejects(
-        "%c = constant true -> Bool;
-         %n = constant 0 -> Int;
-         %x = if %c then block ^then() { ret %n; }
-         else block ^else() { yield %n; } -> Int;
-         ret %x;",
-    );
-}
-
-#[test]
-fn function_blocks_require_return_terminators() {
-    rejects("%n = constant 0 -> Int; yield %n;");
-}
-
-#[test]
-fn outer_values_remain_visible_in_nested_blocks() {
+fn outer_values_enter_nested_graphs_as_inputs() {
     let text = program(
         "%n = constant 0 -> Int;
          %o = constant 1 -> Int;
          %c = constant true -> Bool;
-         %answer = for %n in %n..%o step %o iter_args(%n) do block ^body(%k: Int, %sum: Int) {
-           %next = if %c then block ^then() {
-             %v = add %sum, %o -> Int;
+         %answer = for %n..%o step %o (%n, %c, %o) do digraph ^body(%k: Int, %sum: Int) capture(%flag: Bool, %one: Int) {
+           %next = if %flag (%sum, %one, %k) then digraph ^then() capture(%s: Int, %p: Int, %i: Int) {
+             %v = add %s, %p -> Int;
              yield %v;
-           } else block ^else() { yield %k; } -> Int;
+           } else digraph ^else() capture(%s: Int, %p: Int, %i: Int) { yield %i; } -> Int;
            yield %next;
          } -> Int;
-         ret %answer;",
+         yield %answer;",
     );
     assert!(common::check(&text).is_ok(), "{text}");
 }
 
 #[test]
 fn a_borrow_count_cannot_overflow() {
-    let text = "stage @kernel fn @main(Register[?; lent=4294967295]) -> Register[?];
-                specialize @kernel fn @main(Register[?; lent=4294967295]) -> Register[?] cfg {
-                  ^entry(%r: Register[?; lent=4294967295]) {
-                    %i = constant 0 -> Int;
-                    %r1, %s, %a = borrow %r, %i -> Register[?];
-                    free %a;
-                    ret %r1;
-                  }
+    let text = "stage @kernel fn @main(Tensor[Wire; ?; lent=4294967295]) -> Tensor[Wire; ?];
+                specialize @kernel fn @main(Tensor[Wire; ?; lent=4294967295]) -> Tensor[Wire; ?] digraph ^main(%r: Tensor[Wire; ?; lent=4294967295]) {
+                  %i = constant 0 -> Int;
+                  %r1, %s, %a = borrow %r, %i -> Tensor[Wire; ?];
+                  free %a;
+                  yield %r1;
                 }";
     let Err(common::Rejected::Invalid(errors)) = common::check(text) else {
         panic!("The verifier must reject the borrow count.");
@@ -129,9 +130,9 @@ fn a_borrow_count_cannot_overflow() {
 
 #[test]
 fn a_register_cannot_have_more_open_borrows_than_elements() {
-    let text = "stage @kernel fn @main(Register[2; lent=3]) -> Register[2; lent=3];
-                specialize @kernel fn @main(Register[2; lent=3]) -> Register[2; lent=3] cfg {
-                  ^entry(%r: Register[2; lent=3]) { ret %r; }
+    let text = "stage @kernel fn @main(Tensor[Wire; 2; lent=3]) -> Tensor[Wire; 2; lent=3];
+                specialize @kernel fn @main(Tensor[Wire; 2; lent=3]) -> Tensor[Wire; 2; lent=3] digraph ^main(%r: Tensor[Wire; 2; lent=3]) {
+                  yield %r;
                 }";
     assert!(matches!(
         common::check(text),
@@ -143,7 +144,7 @@ fn a_register_cannot_have_more_open_borrows_than_elements() {
 fn float_literals_must_stay_finite() {
     for value in ["1.0e309", "-1.0e309"] {
         let text = program(&format!(
-            "%x = constant {value} -> Float; %n = constant 0 -> Int; ret %n;"
+            "%x = constant {value} -> Float; %n = constant 0 -> Int; yield %n;"
         ));
         assert!(matches!(
             common::check(&text),
@@ -151,30 +152,8 @@ fn float_literals_must_stay_finite() {
         ));
     }
     let kernel = common::check(&program(
-        "%x = constant 1.0e308 -> Float; %n = constant 0 -> Int; ret %n;",
+        "%x = constant 1.0e308 -> Float; %n = constant 0 -> Int; yield %n;",
     ))
     .unwrap();
     assert!(common::check(&kernel.sprint()).is_ok());
-}
-
-#[test]
-fn shared_index_expressions_have_bounded_analysis_work() {
-    let mut body =
-        String::from("%n = constant 2 -> Int; %o = constant 1 -> Int; %v0 = constant 0 -> Int;");
-    for index in 1..=64 {
-        let previous = index - 1;
-        body.push_str(&format!(
-            "%v{index} = add %v{previous}, %v{previous} -> Int;"
-        ));
-    }
-    body.push_str(
-        "%r = alloc_register %n -> Register[2];
-         %r1, %s, %a = borrow %r, %o -> Register[2; lent=1];
-         %r2, %t, %b = borrow %r1, %v64 -> Register[2; lent=2];
-         %r3 = release %r2, %t, %b -> Register[2; lent=1];
-         %r4 = release %r3, %s, %a -> Register[2];
-         free_register %r4;
-         ret %n;",
-    );
-    assert!(common::check(&program(&body)).is_ok());
 }

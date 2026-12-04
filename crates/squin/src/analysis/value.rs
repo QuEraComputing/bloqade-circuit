@@ -35,6 +35,11 @@ pub trait QuantumValue: Sized {
     /// Return the number of qubits of `register`.
     fn length(register: &Self) -> Self;
 
+    /// Track a tensor offset when the domain knows the coordinates.
+    fn tensor_offset(_shape: crate::Shape, _coordinates: &[Self]) -> Self {
+        Self::untracked()
+    }
+
     /// Return a value that the domain does not track, such as a measurement result.
     fn untracked() -> Self;
 }

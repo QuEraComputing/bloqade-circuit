@@ -10,6 +10,7 @@ use super::SquinType;
 
 /// Hold a numeric or Boolean constant.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Scalar {
     Number(ArithValue),
     Bool(bool),

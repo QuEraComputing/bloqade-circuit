@@ -1,0 +1,3 @@
+# The demo recordings write these ppvm programs.
+*.sst
+run

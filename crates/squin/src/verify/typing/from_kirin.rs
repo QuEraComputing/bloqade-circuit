@@ -6,14 +6,10 @@ use kirin_arith::ArithType;
 use kirin_bitwise::Bitwise;
 use kirin_cmp::Cmp;
 use kirin_constant::Constant;
-use kirin_function::{Function, Return};
-use kirin_scf::{For, If, StructuredControlFlow, Yield};
+use kirin_function::Call;
 
 use super::{TypeCheck, Typed};
-use crate::ir::macros::plain;
 use crate::ir::types::{Scalar, SquinType};
-
-delegate!(StructuredControlFlow<SquinType> { If, For, Yield });
 
 impl Typed for Constant<Scalar, SquinType> {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
@@ -104,45 +100,9 @@ impl Typed for Cmp<SquinType> {
     }
 }
 
-/// Check that each arm yields the types of the results.
-impl Typed for If<SquinType> {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.condition(), SquinType::Bool);
-        for arm in [self.then_block(), self.else_block()] {
-            typing.arity(0, typing.arguments(arm).len());
-            typing.flows(&typing.yields(arm), self.results());
-        }
-    }
+/// Check nothing here, because the types of a call come from the signature of its callee.
+///
+/// `verify::calls` reads the signature from the program and checks each call.
+impl Typed for Call<SquinType> {
+    fn check<C: TypeCheck>(&self, _typing: &mut C) {}
 }
-
-/// Check that the loop body receives and yields the types that it carries.
-impl Typed for For<SquinType> {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.each(
-            [self.induction_var(), self.start(), self.end(), self.step()],
-            SquinType::Number(ArithType::I64),
-        );
-        let arguments = typing.arguments(self.body());
-        if !typing.arity(self.init_args().len() + 1, arguments.len()) {
-            return;
-        }
-        let (index, carried) = arguments.split_first().unwrap();
-        typing.exact(*index, SquinType::Number(ArithType::I64));
-        typing.flows(self.init_args(), carried);
-        typing.flows(&typing.yields(self.body()), carried);
-        typing.flows(carried, self.results());
-    }
-}
-
-plain!(Typed, for Return<SquinType>);
-
-impl Typed for Function<SquinType> {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        let signature = self.signature().unwrap();
-        for body in self.cfgs() {
-            typing.function(*body, &signature);
-        }
-    }
-}
-
-plain!(Typed, for Yield<SquinType>);

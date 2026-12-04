@@ -1,4 +1,4 @@
-//! Hold the state of the ppvm emitter and walk the bodies of a function.
+//! Hold the state of the ppvm emitter and walk the graphs of a kernel.
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -25,7 +25,7 @@ const COMMENT_COLUMN: usize = 32;
 pub struct PpvmEmitter<'a> {
     pub(super) program: &'a StageInfo<Squin>,
     pub(super) addresses: &'a Addresses<'a>,
-    pub(super) qubits: Qubits<'a>,
+    pub(super) qubits: Qubits<'a, Squin>,
     stage: CompileStage,
     pub(super) env: EnvStore<Infallible, SSAValue, Vec<Slot>>,
     pub(super) index: EnvIndex,
@@ -86,25 +86,10 @@ impl<'a> PpvmEmitter<'a> {
         text
     }
 
-    /// Run the rule of each statement of `block`, and then the rule of its terminator.
-    ///
-    /// A `ret` ends the function. A `yield` writes nothing, because the rule
-    /// that owns the block copies the yielded values.
-    pub(super) fn block(&mut self, block: Block) -> Result<(), PpvmError> {
-        let body: Vec<Statement> = block
-            .statements(self.program)
-            .chain(block.terminator(self.program))
-            .collect();
-        for statement in body {
-            self.statement(statement)?;
-        }
-        Ok(())
-    }
-
     /// Run the rule of each node of `graph` in dependency order.
     pub(super) fn graph(&mut self, graph: DiGraph) -> Result<(), PpvmError> {
         let order = query::graph_order(self.program, graph)
-            .ok_or_else(|| PpvmError::Unsupported("a `circuit` graph with a cycle".into()))?;
+            .ok_or_else(|| PpvmError::Unsupported("a graph with a cycle".into()))?;
         for node in order {
             self.statement(node)?;
         }

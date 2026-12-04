@@ -6,7 +6,7 @@ use kirin_arith::ArithType;
 
 use super::group::{Group, Phase};
 use crate::ir::Squin;
-use crate::ir::dialects::gate::{Gate, Rz, S, SDag, T, TDag, Z};
+use crate::ir::dialects::gate::{Gate, Pauli, PauliName, Root, RootName, Rotation, RotationName};
 use crate::ir::traits::Threads;
 use crate::ir::types::SquinType;
 use crate::rewrite::insert_near;
@@ -22,11 +22,26 @@ fn wires(stage: &StageInfo<Squin>, statement: Statement) -> (SSAValue, ResultVal
 /// Build a one-qubit gate on `wire` with the output `wire_out`.
 type Make = fn(SSAValue, ResultValue) -> Gate;
 
-const Z_GATE: Make = |wire, wire_out| Gate::Z(Z { wire, wire_out });
-const S_GATE: Make = |wire, wire_out| Gate::S(S { wire, wire_out });
-const S_DAG_GATE: Make = |wire, wire_out| Gate::SDag(SDag { wire, wire_out });
-const T_GATE: Make = |wire, wire_out| Gate::T(T { wire, wire_out });
-const T_DAG_GATE: Make = |wire, wire_out| Gate::TDag(TDag { wire, wire_out });
+const Z_GATE: Make = |wire, wire_out| {
+    let name = PauliName::Z;
+    Gate::Pauli(Pauli {
+        name,
+        wire,
+        wire_out,
+    })
+};
+const S_GATE: Make = |wire, wire_out| root(RootName::S, wire, wire_out);
+const S_DAG_GATE: Make = |wire, wire_out| root(RootName::SDag, wire, wire_out);
+const T_GATE: Make = |wire, wire_out| root(RootName::T, wire, wire_out);
+const T_DAG_GATE: Make = |wire, wire_out| root(RootName::TDag, wire, wire_out);
+
+fn root(name: RootName, wire: SSAValue, wire_out: ResultValue) -> Gate {
+    Gate::Root(Root {
+        name,
+        wire,
+        wire_out,
+    })
+}
 
 /// Return the fewest fixed gates whose phase is `eighths` eighths of a turn.
 fn fixed(eighths: i64) -> &'static [Make] {
@@ -83,7 +98,8 @@ pub(super) fn merge(
     }
     if let Some(angle) = total(rewriter, anchor.0, &angles)? {
         wire = place(rewriter, anchor.0, wire, |wire, wire_out| {
-            Gate::Rz(Rz {
+            Gate::Rotation(Rotation {
+                name: RotationName::Rz,
                 angle,
                 wire,
                 wire_out,

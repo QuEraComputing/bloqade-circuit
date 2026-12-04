@@ -1,34 +1,30 @@
-//! Check that every operand has a visible definition before its use.
+//! Check that every graph reads only its own values and runs in some order.
 
 use std::collections::HashSet;
 
 use kirin::prelude::*;
-use kirin_scf::StructuredControlFlow;
 
 use super::program::Program;
 use super::violation::{Report, Violation};
-use crate::ir::Squin;
+use crate::ir::Language;
 
-pub(super) fn check(program: Program<'_>, root: Block, report: &mut Report) {
-    block(program, root, true, &mut HashSet::new(), report);
-}
-
-/// Check that the nodes and the yields of `current` read only values of the graph.
+/// Check `graph`: it has no cycle, and its nodes and yields read only values of the graph.
 ///
-/// A node can read a port, a capture, or the result of any node of the graph.
-/// The node order of a graph carries no meaning, so a node can read a node
-/// that the text lists after it. Kirin's design requires every outer value to
-/// enter as a declared capture.
-fn graph(program: Program<'_>, current: DiGraph, report: &mut Report) {
-    if program.has_cycle(current) {
-        report.add(Violation::GraphCycle { graph: current });
+/// A node can read a port, a capture, or the result of any node of the
+/// graph. The node order of a graph carries no meaning, so a node can read a
+/// node that the text lists after it. Kirin's parser lets a graph name an
+/// outer value, and this check rejects that read: every outer value enters
+/// through an operand of the statement that owns the graph.
+pub(super) fn check<L: Language>(program: Program<'_, L>, graph: DiGraph, report: &mut Report) {
+    if program.has_cycle(graph) {
+        report.add(Violation::GraphCycle { graph });
     }
-    let local: HashSet<SSAValue> = program.graph_definitions(current).into_iter().collect();
+    let local: HashSet<SSAValue> = program.graph_definitions(graph).into_iter().collect();
     let reads = program
-        .nodes(current)
+        .nodes(graph)
         .into_iter()
         .flat_map(|node| program.operands(node));
-    for operand in reads.chain(program.graph_yields(current)) {
+    for operand in reads.chain(program.graph_yields(graph)) {
         if !local.contains(&operand) {
             let value = program.named(operand);
             report.add(Violation::OuterRead { value });
@@ -36,51 +32,13 @@ fn graph(program: Program<'_>, current: DiGraph, report: &mut Report) {
     }
 }
 
-fn block(
-    program: Program<'_>,
-    current: Block,
-    function: bool,
-    visible: &mut HashSet<SSAValue>,
-    report: &mut Report,
-) {
-    let mut local: Vec<_> = program.arguments(current).collect();
-    visible.extend(local.iter().copied());
-    for statement in program.body(current) {
-        for operand in program.operands(statement) {
-            if !visible.contains(&operand) {
-                report.add(Violation::OutOfScope {
-                    value: program.named(operand),
-                });
-            }
-        }
-        for child in program.children(statement) {
-            block(program, child, false, visible, report);
-        }
-        for child in program.graphs(statement) {
-            graph(program, child, report);
-        }
-        let results: Vec<_> = program.results(statement).collect();
-        visible.extend(results.iter().copied());
-        local.extend(results);
-    }
-    let terminator = program
-        .terminator(current)
-        .map(|last| program.definition(last));
-    let valid = matches!((function, terminator), (true, Some(Squin::Return(_))))
-        || matches!(
-            (function, terminator),
-            (
-                false,
-                Some(Squin::Structured(StructuredControlFlow::Yield(_)))
-            )
-        );
-    if !valid {
-        report.add(Violation::Terminator {
-            block: current,
-            expected: if function { "ret" } else { "yield" },
-        });
-    }
-    for value in local {
-        visible.remove(&value);
+/// Check that the kernel graph `graph` has no captures.
+///
+/// A call binds its arguments to every port of the kernel graph in order, so
+/// a capture would receive an argument that the signature does not name.
+pub(super) fn kernel<L: Language>(program: Program<'_, L>, graph: DiGraph, report: &mut Report) {
+    for capture in program.capture_ports(graph) {
+        let value = program.named(capture);
+        report.add(Violation::KernelCapture { value });
     }
 }

@@ -7,11 +7,11 @@ This extension highlights Kirin IR text, such as the squin kernels in `.kirin` f
 | Token | Example | Scope |
 |---|---|---|
 | SSA value | `%a0` | `variable.other.ssa` |
-| Block | `^entry` | `entity.name.label.block` |
+| Block or graph | `^main` | `entity.name.label.block` |
 | Symbol | `@kernel` | `entity.name.function.symbol` |
 | Attribute | `#pure` | `entity.other.attribute-name` |
 | Structure keyword | `stage`, `specialize`, `digraph`, `capture` | `keyword.other.structure` |
-| Control keyword | `ret`, `yield`, `conditional`, `repeat`, `circuit` | `keyword.control` |
+| Control keyword | `yield`, `if`, `for`, `while` | `keyword.control` |
 | Gate | `h`, `cx`, `rz` | `support.function.gate` |
 | Qubit statement | `alloc`, `measure`, `borrow`, `is_one` | `support.function.quantum` |
 | Classical statement | `constant`, `add`, `lt`, `xor` | `keyword.operator.word` |

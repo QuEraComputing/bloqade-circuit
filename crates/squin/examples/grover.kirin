@@ -1,0 +1,45 @@
+stage @kernel fn @main() -> Tensor[MeasurementResult; 3];
+
+// Search three qubits for the marked item 101 with two Grover iterations.
+// Each iteration flips the phase of 101 with ccz, then reflects about the mean.
+specialize @kernel fn @main() -> Tensor[MeasurementResult; 3] digraph ^main() {
+  %size = constant 3 -> Int;
+  %zero = constant 0 -> Int;
+  %one = constant 1 -> Int;
+  %two = constant 2 -> Int;
+  %r0 = alloc_register %size -> Tensor[Wire; 3];
+  %r1 = tensor.update %r0 [(%zero), (%one), (%two)] do digraph ^spread(%a: Wire, %b: Wire, %c: Wire) {
+    %a1 = h %a;
+    %b1 = h %b;
+    %c1 = h %c;
+    yield %a1, %b1, %c1;
+  } -> Tensor[Wire; 3];
+  %r2 = for %zero..%two step %one (%r1) do digraph ^iterate(%i: Int, %r: Tensor[Wire; 3]) {
+    %q0 = constant 0 -> Int;
+    %q1 = constant 1 -> Int;
+    %q2 = constant 2 -> Int;
+    %next = tensor.update %r [(%q0), (%q1), (%q2)] do digraph ^grover(%a: Wire, %b: Wire, %c: Wire) {
+      %b1 = x %b;
+      %a2, %b2, %c2 = ccz %a, %b1, %c;
+      %b3 = x %b2;
+      %a4 = h %a2;
+      %b4 = h %b3;
+      %c4 = h %c2;
+      %a5 = x %a4;
+      %b5 = x %b4;
+      %c5 = x %c4;
+      %a6, %b6, %c6 = ccz %a5, %b5, %c5;
+      %a7 = x %a6;
+      %b7 = x %b6;
+      %c7 = x %c6;
+      %a8 = h %a7;
+      %b8 = h %b7;
+      %c8 = h %c7;
+      yield %a8, %b8, %c8;
+    } -> Tensor[Wire; 3];
+    yield %next;
+  } -> Tensor[Wire; 3];
+  %r3, %bits = measure_register %r2 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
+  free_register %r3;
+  yield %bits;
+}

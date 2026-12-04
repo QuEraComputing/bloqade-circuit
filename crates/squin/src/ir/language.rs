@@ -1,36 +1,29 @@
-//! Compose the squin dialects with the Kirin dialects into one language.
+//! Compose the squin language from the squin dialects and Kirin's own statements.
 
 use kirin::prelude::*;
 use kirin_arith::Arith;
 use kirin_bitwise::Bitwise;
-use kirin_interpreter::Interpretable;
-
 use kirin_cmp::Cmp;
 use kirin_constant::Constant;
+use kirin_function::Call;
+use kirin_interpreter::Interpretable;
 
-use kirin_function::{Function, Return};
-use kirin_scf::StructuredControlFlow;
-
-use crate::ir::dialects::circuit::Circuit;
-use crate::ir::dialects::conditional::Conditional;
-use crate::ir::dialects::gate::{self, Gate};
-use crate::ir::dialects::measurement::{self, MeasurementOp};
-use crate::ir::dialects::qubit::{self, QubitOp};
-use crate::ir::dialects::register::{self, RegisterOp};
-use crate::ir::dialects::repeat::Repeat;
+use crate::ir::dialects::{control, gate, measurement, noise, qubit, register, tensor};
+use crate::ir::dialects::{
+    control::Control, gate::Gate, kernel::Kernel, measurement::MeasurementOp, noise::NoiseOp,
+    qubit::QubitOp, register::RegisterOp, tensor::TensorOp,
+};
 use crate::ir::macros::delegate;
+use crate::ir::traits::Threads;
 use crate::ir::types::{Scalar, SquinType};
 
 /// Hold one statement of a squin kernel.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint, Interpretable)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
 pub enum Squin {
     #[wraps]
-    Function(Function<SquinType>),
-    #[wraps]
-    Return(Return<SquinType>),
-    #[wraps]
-    Structured(StructuredControlFlow<SquinType>),
+    Kernel(Kernel),
     #[wraps]
     Constant(Constant<Scalar, SquinType>),
     #[wraps]
@@ -39,6 +32,8 @@ pub enum Squin {
     Cmp(Cmp<SquinType>),
     #[wraps]
     Bitwise(Bitwise<SquinType>),
+    #[wraps]
+    Call(Call<SquinType>),
     #[wraps(lift_project_from(qubit::Alloc, qubit::Free, qubit::Measure, qubit::Reset))]
     Qubit(QubitOp),
     #[wraps(lift_project_from(
@@ -55,57 +50,90 @@ pub enum Squin {
     ))]
     Register(RegisterOp),
     #[wraps(lift_project_from(
-        gate::X,
-        gate::Y,
-        gate::Z,
+        gate::Pauli,
         gate::H,
-        gate::S,
-        gate::SDag,
-        gate::T,
-        gate::TDag,
-        gate::SqrtX,
-        gate::SqrtXDag,
-        gate::SqrtY,
-        gate::SqrtYDag,
-        gate::Rx,
-        gate::Ry,
-        gate::Rz,
+        gate::Root,
+        gate::Rotation,
+        gate::Controlled,
+        gate::Swap,
+        gate::Ccz,
         gate::U3,
-        gate::CX,
-        gate::CY,
-        gate::CZ
+        gate::PhasedXZ
     ))]
     Gate(Gate),
     #[wraps(lift_project_from(
-        measurement::PackResults,
-        measurement::GetResult,
-        measurement::ResultsLength,
-        measurement::IsZero,
-        measurement::IsOne,
-        measurement::IsLost
+        noise::Depolarize,
+        noise::Depolarize2,
+        noise::PauliChannel,
+        noise::QubitLoss
     ))]
+    Noise(NoiseOp),
+    #[wraps(lift_project_from(measurement::IsZero, measurement::IsOne, measurement::IsLost))]
     Measurement(MeasurementOp),
-    #[wraps]
-    Circuit(Circuit),
-    #[wraps]
-    Conditional(Conditional),
-    #[wraps]
-    Repeat(Repeat),
+    #[wraps(lift_project_from(
+        tensor::New,
+        tensor::Get,
+        tensor::Set,
+        tensor::Len,
+        tensor::Offset,
+        tensor::TensorUpdate
+    ))]
+    Tensor(TensorOp),
+    #[wraps(lift_project_from(control::If, control::For, control::While))]
+    Control(Control),
 }
 
 delegate!(Squin {
-    Function,
-    Return,
-    Structured,
+    Kernel,
     Constant,
     Arith,
     Cmp,
     Bitwise,
+    Call,
     Qubit,
     Register,
     Gate,
+    Noise,
     Measurement,
-    Circuit,
-    Conditional,
-    Repeat,
+    Tensor,
+    Control,
 });
+
+/// Give the generic code of the crate the facts it needs about a statement.
+pub trait Language: Dialect<Type = SquinType> + Threads {
+    /// Return the kernel that this statement defines, if it is a kernel.
+    fn kernel(&self) -> Option<&Kernel>;
+
+    /// Return the statement if it is a `call`, which runs another kernel of the same stage.
+    fn call(&self) -> Option<&Call<SquinType>>;
+
+    fn integer_constant(&self) -> Option<i64> {
+        None
+    }
+}
+
+impl Language for Squin {
+    fn kernel(&self) -> Option<&Kernel> {
+        match self {
+            Self::Kernel(kernel) => Some(kernel),
+            _ => None,
+        }
+    }
+
+    fn call(&self) -> Option<&Call<SquinType>> {
+        match self {
+            Self::Call(call) => Some(call),
+            _ => None,
+        }
+    }
+
+    fn integer_constant(&self) -> Option<i64> {
+        match self {
+            Self::Constant(Constant {
+                value: Scalar::Number(kirin_arith::ArithValue::I64(n)),
+                ..
+            }) => Some(*n),
+            _ => None,
+        }
+    }
+}

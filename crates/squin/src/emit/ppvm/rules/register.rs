@@ -5,6 +5,7 @@
 //! measurement write instructions. A lend, a move or a regrouping of
 //! elements writes nothing.
 
+use crate::emit::ppvm::locals::Kind;
 use kirin_interpreter::dialect::Interpretable;
 
 use crate::analysis::address::Address;
@@ -28,10 +29,13 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for FreeRegister {
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for MeasureRegister {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         let qubits = emitter.qubits.indices_of(self.register)?;
-        let slots = emitter.define(self.results.into())?;
-        for (qubit, slot) in qubits.into_iter().zip(slots) {
+        let mut slots = Vec::with_capacity(qubits.len());
+        for qubit in qubits {
+            let slot = emitter.fresh_slot(Kind::U32);
             emitter.measure(Operand::Fixed(qubit), slot);
+            slots.push(slot);
         }
+        emitter.set(self.results.into(), slots)?;
         Ok(())
     }
 }

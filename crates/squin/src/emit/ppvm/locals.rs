@@ -56,11 +56,17 @@ pub type Slot = (u32, Kind);
 
 /// Return the kind of each slot of a value of type `ty`.
 ///
-/// A `MeasurementResults[N]` value has `N` slots, one for each outcome. A
+/// An `Tensor[T; N]` value has `N` slots, one for each element. A
 /// quantum value has no slot, so its list is empty.
 pub(super) fn kinds(ty: SquinType) -> Vec<Kind> {
     match ty {
-        SquinType::MeasurementResults(Length::Known(len)) => vec![Kind::U32; len as usize],
+        SquinType::Tensor(tensor) if let Length::Known(len) = tensor.shape.size() => {
+            Kind::of(tensor.element.ty())
+                .into_iter()
+                .cycle()
+                .take(len as usize)
+                .collect()
+        }
         ty => Kind::of(ty).into_iter().collect(),
     }
 }

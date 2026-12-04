@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squin IR design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root { --ink: #15122E; --muted: #6B6884; --line: #DAD5E8; --panel: #F7F6FA; --accent: #6D3BD8; --soft: #EFE8FD; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #FFFFFF; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center; font-family: Inter, Arial, sans-serif; color: var(--ink); }
+.slide { display: none; width: 1920px; height: 1080px; padding: 96px 112px 150px; position: relative; flex-direction: column; gap: 44px; transform-origin: center; flex: none; }
+.slide.active { display: flex; animation: fade-in 0.25s ease-out both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+h2 { font-family: "Space Grotesk", Arial, sans-serif; font-weight: 500; font-size: 64px; letter-spacing: -1px; }
+.slide > h2 + * { margin-top: auto; }
+.slide > :nth-last-child(2) { margin-bottom: auto; }
+.mono, code, pre { font-family: "JetBrains Mono", monospace; font-variant-ligatures: none; }
+.grot { font-family: "Space Grotesk", Arial, sans-serif; }
+code { color: var(--accent); }
+figure { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+figcaption { font-size: 28px; color: var(--muted); text-align: center; max-width: 760px; line-height: 1.35; }
+.center { display: flex; justify-content: center; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+.duo svg { width: 100%; height: auto; }
+.example { display: grid; grid-template-columns: minmax(0, 1fr) 1020px; gap: 48px; align-items: center; }
+pre.code { font-size: 25px; line-height: 1.6; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 30px 34px; white-space: pre; }
+pre .kw { color: var(--accent); font-weight: 600; }
+pre .hl { background: var(--soft); border-radius: 4px; }
+pre .cm { color: #8A8799; }
+.operation { display: grid; grid-template-columns: minmax(0, 1fr) 1000px; gap: 56px; align-items: center; }
+.operation pre.code { font-size: 23px; line-height: 1.5; }
+.operation svg { width: 1000px; height: auto; max-height: 740px; }
+.slide.dense { padding-top: 72px; gap: 28px; }
+.result { border-left: 10px solid var(--accent); background: #F6F2FE; border-radius: 0 14px 14px 0; padding: 22px 36px; font-family: "Space Grotesk", Arial, sans-serif; font-size: 34px; font-weight: 500; }
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 64px; }
+.rules div { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: baseline; border-bottom: 2px solid var(--line); padding-bottom: 18px; }
+.rules code { font-size: 28px; font-weight: 600; }
+.rules span { font-size: 28px; line-height: 1.35; }
+.flow { display: flex; align-items: center; justify-content: center; gap: 0; }
+.flow .stage { min-width: 210px; height: 140px; border: 2px solid var(--ink); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; font-family: "Space Grotesk", Arial, sans-serif; font-size: 32px; font-weight: 500; text-align: center; }
+.flow .stage i { font-style: normal; font-family: Inter, Arial, sans-serif; font-size: 20px; color: var(--muted); }
+.flow .arrow { width: 72px; display: flex; justify-content: center; }
+.flow .arrow svg { width: 44px; height: 20px; }
+.flow .targets { display: flex; flex-direction: column; gap: 18px; }
+.flow .targets .stage { height: 84px; }
+.flow .stage.hot { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+.steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.steps3 svg { width: 100%; height: auto; }
+.title { justify-content: center; align-items: center; text-align: center; gap: 40px; }
+.slide.title > * { margin: 0; }
+.title h1 { font-family: "Space Grotesk", Arial, sans-serif; font-weight: 500; font-size: 180px; line-height: 1; letter-spacing: -6px; }
+.title .subtitle { font-size: 52px; }
+.title .subtitle b { font-weight: 600; color: var(--accent); }
+.title .author { font-size: 30px; color: var(--muted); }
+.foot { position: absolute; left: 112px; right: 112px; bottom: 40px; display: flex; justify-content: space-between; font-size: 22px; color: var(--muted); }
+.foot .chapter { font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+[data-step] { transition: opacity 0.3s ease; }
+[data-step].hidden { opacity: 0; }
+@media print { html, body { overflow: visible; height: auto; display: block; } .slide { display: flex !important; transform: none !important; page-break-after: always; } [data-step].hidden { opacity: 1; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<marker id="ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#15122E"/></marker>
+<marker id="acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#6D3BD8"/></marker>
+<marker id="mut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#6B6884"/></marker>
+<marker id="org" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#E0661F"/></marker>
+<marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#C2334D"/></marker>
+</defs></svg>
+<section class="slide title">
+<h1>Squin on Kirin</h1><p class="subtitle">Every body is a <b>dataflow graph</b></p><p class="author">Nathaniel Tornow</p>
+</section>
+<section class="slide" data-chapter="Design">
+<h2>One kind of body</h2><div class="center"><svg viewBox="0 0 1540 520" width="1540"  xmlns="http://www.w3.org/2000/svg"><rect x="10" y="40" width="1000" height="460" rx="24" fill="#F7F6FA" stroke="#DAD5E8" stroke-width="2.5"/><text x="40" y="26" class="grot" font-size="28" font-weight="500" fill="#6B6884" text-anchor="start">^main</text><rect x="50" y="124" width="130" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="115.0" y="160.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">alloc</text><rect x="50" y="324" width="130" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="115.0" y="360.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">alloc</text><rect x="250" y="124" width="90" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="295.0" y="160.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">h</text><rect x="410" y="110" width="110" height="300" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="465.0" y="260.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">cx</text><rect x="590" y="124" width="160" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="670.0" y="160.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">measure</text><rect x="800" y="124" width="160" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="880.0" y="160.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">is_one</text><rect x="800" y="310" width="160" height="100" rx="12" fill="#FFF1E8" stroke="#E0661F" stroke-width="2.5"/><text x="880.0" y="360.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">if</text><polyline points="180,160 248,160" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="340,160 408,160" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="520,160 588,160" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="180,360 408,360" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="520,360 798,360" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="750,160 798,160" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><polyline points="880,196 880,308" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><rect x="1090" y="40" width="420" height="200" rx="24" fill="#FFF8F3" stroke="#E0661F" stroke-width="2.5"/><rect x="1090" y="300" width="420" height="200" rx="24" fill="#FFF8F3" stroke="#E0661F" stroke-width="2.5"/><text x="1110" y="26" class="grot" font-size="26" font-weight="500" fill="#6B6884" text-anchor="start">^fix</text><text x="1110" y="286" class="grot" font-size="26" font-weight="500" fill="#6B6884" text-anchor="start">^keep</text><circle cx="1090" cy="140" r="10" fill="#15122E"/><circle cx="1510" cy="140" r="10" fill="#15122E"/><circle cx="1090" cy="400" r="10" fill="#15122E"/><circle cx="1510" cy="400" r="10" fill="#15122E"/><rect x="1250" y="104" width="100" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="1300.0" y="140.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">x</text><polyline points="1100,140 1248,140" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="1350,140 1498,140" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="1100,400 1498,400" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="960,340 1020,340 1020,140 1080,140" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="960,380 1050,380 1050,400 1080,400" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/></svg></div>
+<div class="result" data-step="1">The kernel is one graph. Gates, measurements and control flow are its nodes, and an <code>if</code> owns one graph for each arm.</div>
+</section>
+<section class="slide" data-chapter="Design">
+<h2>A wire is used once</h2><div class="center"><svg viewBox="0 0 1440 520" width="1440"  xmlns="http://www.w3.org/2000/svg"><rect x="20" y="194" width="150" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="95.0" y="230.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">alloc</text><rect x="20" y="414" width="150" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="95.0" y="450.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">alloc</text><rect x="330" y="194" width="120" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="390.0" y="230.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">h</text><rect x="610" y="180" width="130" height="320" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="675.0" y="340.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">cx</text><rect x="900" y="194" width="160" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="980.0" y="230.0" class="mono" font-size="26" fill="#15122E" text-anchor="middle" dominant-baseline="central">measure</text><rect x="1260" y="194" width="130" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="1325.0" y="230.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">free</text><rect x="1260" y="414" width="130" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="1325.0" y="450.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">free</text><rect x="1260" y="30" width="170" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="1345.0" y="66.0" class="mono" font-size="26" fill="#15122E" text-anchor="middle" dominant-baseline="central">is_zero</text><polyline points="170,230 328,230" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="250" y="216" class="mono" font-size="22" fill="#6B6884" text-anchor="middle">%a0</text><polyline points="450,230 608,230" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="530" y="216" class="mono" font-size="22" fill="#6B6884" text-anchor="middle">%a1</text><polyline points="170,450 608,450" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="390" y="436" class="mono" font-size="22" fill="#6B6884" text-anchor="middle">%b0</text><polyline points="740,230 898,230" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="820" y="216" class="mono" font-size="22" fill="#6B6884" text-anchor="middle">%a2</text><polyline points="740,450 1258,450" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="1000" y="436" class="mono" font-size="22" fill="#6B6884" text-anchor="middle">%b1</text><polyline points="1060,230 1258,230" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="1160" y="216" class="mono" font-size="22" fill="#6B6884" text-anchor="middle">%a3</text><polyline points="1060,206 1110,206 1110,66 1258,66" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><text x="1180" y="54" class="mono" font-size="22" fill="#6D3BD8" text-anchor="middle">%r</text></svg></div>
+<div class="result" data-step="1">Each wire has one producer and one user, so the wires of a qubit spell out the order of its gates.</div>
+</section>
+<section class="slide" data-chapter="Design">
+<h2>Graphs are isolated from above</h2><div class="duo">
+  <figure><svg viewBox="0 0 740 440" width="740"  xmlns="http://www.w3.org/2000/svg"><rect x="60" y="120" width="620" height="300" rx="24" fill="#FFF8F3" stroke="#E0661F" stroke-width="2.5"/><text x="370" y="50" class="mono" font-size="26" fill="#15122E" text-anchor="middle">%t = mul ...</text><rect x="300" y="240" width="140" height="80" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="370.0" y="280.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">rz</text><polyline points="40,280 298,280" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="440,280 700,280" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="370,62 370,238" fill="none" stroke="#C2334D" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#red)"/><path d="M346 104 L394 152 M394 104 L346 152" stroke="#C2334D" stroke-width="5"/></svg><figcaption>The verifier rejects a node that reads <code>%t</code> straight from the outer graph.</figcaption></figure>
+  <figure><svg viewBox="0 0 740 440" width="740"  xmlns="http://www.w3.org/2000/svg"><rect x="60" y="120" width="620" height="300" rx="24" fill="#FFF8F3" stroke="#E0661F" stroke-width="2.5"/><text x="370" y="50" class="mono" font-size="26" fill="#15122E" text-anchor="middle">%t = mul ...</text><rect x="300" y="240" width="140" height="80" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="370.0" y="280.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">rz</text><polyline points="40,280 298,280" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="440,280 700,280" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><circle cx="370" cy="120" r="10" fill="#FFFFFF" stroke="#6D3BD8" stroke-width="3"/><polyline points="370,62 370,108" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><polyline points="370,132 370,238" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><text x="390" y="180" class="mono" font-size="22" fill="#6D3BD8" text-anchor="start">%angle</text></svg><figcaption>The graph declares <code>%t</code> as a capture and reads it through a port.</figcaption></figure>
+</div>
+<div class="result" data-step="1">Every input of a graph enters at a port, so a rewrite of the graph never looks outside it.</div>
+</section>
+<section class="slide" data-chapter="Design">
+<h2>One struct per statement, one trait per meaning</h2><div class="operation"><pre class="code"><span class="cm">/// Measure the qubit of `wire`,</span>
+<span class="cm">/// and keep the qubit.</span>
+#[derive(<span class="hl">Dialect, HasParser,</span>
+         <span class="hl">PrettyPrint</span>)]
+#[kirin(type = SquinType)]
+#[chumsky(format =
+  <span class="kw">"$measure {wire}"</span>)]
+pub struct Measure {
+    pub wire: SSAValue,
+    #[kirin(type = SquinType::Wire)]
+    pub wire_out: ResultValue,
+    #[kirin(type =
+      SquinType::MeasurementResult)]
+    pub result: ResultValue,
+}</pre><svg viewBox="0 0 1000 664" width="1000"  xmlns="http://www.w3.org/2000/svg"><text x="330" y="30" class="grot" font-size="26" font-weight="600" fill="#6D3BD8" text-anchor="start">derive</text><rect x="330" y="46" width="250" height="50" rx="12" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><text x="455.0" y="71.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">Dialect</text><text x="610" y="79" class="mono" font-size="22" fill="#6B6884" text-anchor="start">operands, results, bodies</text><rect x="330" y="108" width="250" height="50" rx="12" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><text x="455.0" y="133.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">HasParser</text><text x="610" y="141" class="mono" font-size="22" fill="#6B6884" text-anchor="start">parses measure %q</text><rect x="330" y="170" width="250" height="50" rx="12" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><text x="455.0" y="195.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">PrettyPrint</text><text x="610" y="203" class="mono" font-size="22" fill="#6B6884" text-anchor="start">prints %q1, %r = measure %q</text><text x="330" y="272" class="grot" font-size="26" font-weight="600" fill="#15122E" text-anchor="start">verifier and passes</text><rect x="330" y="288" width="250" height="50" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="455.0" y="313.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">Threads</text><text x="610" y="321" class="mono" font-size="22" fill="#6B6884" text-anchor="start">%q continues as %q1</text><rect x="330" y="350" width="250" height="50" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="455.0" y="375.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">Typed</text><text x="610" y="383" class="mono" font-size="22" fill="#6B6884" text-anchor="start">Wire and MeasurementResult types</text><text x="330" y="452" class="grot" font-size="26" font-weight="600" fill="#E0661F" text-anchor="start">Interpretable<_, Key></text><rect x="330" y="468" width="250" height="50" rx="12" fill="#FFF1E8" stroke="#E0661F" stroke-width="2.5"/><text x="455.0" y="493.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">ForwardEval</text><text x="610" y="501" class="mono" font-size="22" fill="#6B6884" text-anchor="start">address analysis</text><rect x="330" y="530" width="250" height="50" rx="12" fill="#FFF1E8" stroke="#E0661F" stroke-width="2.5"/><text x="455.0" y="555.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">EmitPpvm</text><text x="610" y="563" class="mono" font-size="22" fill="#6B6884" text-anchor="start">circuit.measure</text><rect x="330" y="592" width="250" height="50" rx="12" fill="#FFF1E8" stroke="#E0661F" stroke-width="2.5"/><text x="455.0" y="617.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">EmitDot</text><text x="610" y="625" class="mono" font-size="22" fill="#6B6884" text-anchor="start">a measure node</text><rect x="0" y="304.0" width="200" height="80" rx="12" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><text x="100.0" y="344.0" class="mono" font-size="30" fill="#15122E" text-anchor="middle" dominant-baseline="central">Measure</text><path d="M200 344.0 H260 M260 71 V617" stroke="#6B6884" stroke-width="2.5" fill="none"/><polyline points="260,71 328,71" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="260,133 328,133" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="260,195 328,195" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="260,313 328,313" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="260,375 328,375" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="260,493 328,493" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="260,555 328,555" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><polyline points="260,617 328,617" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/></svg></div>
+</section>
+<section class="slide" data-chapter="Control flow">
+<h2>A loop owns a graph</h2><div class="example"><pre class="code"><span class="hl">%d2, %t1 =</span>
+  <span class="hl">while (%d1, %theta)</span>
+  <span class="kw">do digraph</span> ^attempt(
+    %d: Wire, %t: Float) {
+    %anc0 = alloc;
+    %a1 = h %anc0;
+    %a2 = rz(%t) %a1;
+    %d3, %a3 = cx %d, %a2;
+    %a4, %r = measure %a3;
+    free %a4;
+    %done = is_zero %r;
+    %t2 = mul %t, %two;
+    <span class="kw">yield</span> %done, %d3, %t2;
+  } -> Wire, Float;</pre><svg viewBox="0 0 1000 650" width="1000"  xmlns="http://www.w3.org/2000/svg"><rect x="150" y="90" width="700" height="540" rx="24" fill="#FFF8F3" stroke="#E0661F" stroke-width="2.5"/><text x="60" y="188" class="mono" font-size="24" fill="#15122E" text-anchor="start">%d</text><polyline points="100,180 138,180" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><circle cx="150" cy="180" r="10" fill="#15122E"/><text x="60" y="498" class="mono" font-size="24" fill="#15122E" text-anchor="start">%t</text><polyline points="100,490 138,490" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><circle cx="150" cy="490" r="10" fill="#15122E"/><rect x="190" y="344" width="100" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="240.0" y="380.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">alloc</text><rect x="310" y="344" width="70" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="345.0" y="380.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">h</text><rect x="400" y="344" width="80" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="440.0" y="380.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">rz</text><polyline points="290,380 308,380" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="380,380 398,380" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="160,490 440,490 440,418" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><polyline points="440,490 538,490" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><rect x="540" y="460" width="90" height="60" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="585.0" y="490.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">mul</text><rect x="540" y="140" width="90" height="280" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="585.0" y="280.0" class="mono" font-size="28" fill="#15122E" text-anchor="middle" dominant-baseline="central">cx</text><polyline points="160,180 538,180" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="480,380 538,380" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><rect x="660" y="344" width="160" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="740.0" y="380.0" class="mono" font-size="22" fill="#15122E" text-anchor="middle" dominant-baseline="central">measure</text><polyline points="630,380 658,380" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><rect x="680" y="250" width="140" height="56" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="750.0" y="278.0" class="mono" font-size="22" fill="#15122E" text-anchor="middle" dominant-baseline="central">is_zero</text><polyline points="740,342 740,308" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><polyline points="630,180 838,180" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><polyline points="820,278 838,278" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><polyline points="630,490 838,490" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><circle cx="850" cy="180" r="10" fill="#15122E"/><text x="870" y="188" class="mono" font-size="24" fill="#15122E" text-anchor="start">%d3</text><circle cx="850" cy="278" r="10" fill="#15122E"/><text x="870" y="286" class="mono" font-size="24" fill="#6D3BD8" text-anchor="start">%done</text><circle cx="850" cy="490" r="10" fill="#15122E"/><text x="870" y="498" class="mono" font-size="24" fill="#6D3BD8" text-anchor="start">%t2</text></svg></div>
+</section>
+<section class="slide" data-chapter="Control flow">
+<h2>The while loop</h2><div class="center"><svg viewBox="0 0 1600 500" width="1600"  xmlns="http://www.w3.org/2000/svg"><rect x="4" y="270" width="260" height="80" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="134.0" y="310.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">(%d1, %theta)</text><polyline points="264,310 378,310" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><rect x="380" y="140" width="560" height="340" rx="24" fill="#FFF8F3" stroke="#E0661F" stroke-width="2.5"/><text x="410" y="186" class="mono" font-size="26" fill="#15122E" text-anchor="start">^attempt(%d, %t)</text><text x="430" y="250" class="mono" font-size="24" fill="#6B6884" text-anchor="start">%anc0 = alloc</text><text x="430" y="300" class="mono" font-size="24" fill="#6B6884" text-anchor="start">... measure %a3</text><text x="430" y="350" class="mono" font-size="24" fill="#6B6884" text-anchor="start">%t2 = mul %t, %two</text><text x="410" y="448" class="mono" font-size="24" fill="#6D3BD8" text-anchor="start">yield %done, %d3, %t2</text><polyline points="940,310 1058,310" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><path d="M1150 220 L1240 310 L1150 400 L1060 310 Z" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="1150" y="318" class="mono" font-size="26" fill="#6D3BD8" text-anchor="middle">%done</text><polyline points="1150,220 1150,60 660,60 660,138" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><text x="1170" y="140" class="grot" font-size="26" font-weight="500" fill="#6B6884" text-anchor="start">false</text><text x="900" y="48" class="mono" font-size="22" fill="#6B6884" text-anchor="middle">next run: %d3, %t2</text><polyline points="1240,310 1358,310" fill="none" stroke="#6B6884" stroke-width="2.5" marker-end="url(#mut)"/><text x="1300" y="296" class="grot" font-size="26" font-weight="500" fill="#6B6884" text-anchor="middle">true</text><rect x="1360" y="270" width="236" height="80" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="1478.0" y="310.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">(%d2, %t1)</text></svg></div>
+<div class="result" data-step="1">The graph runs at least once. Its first yield is the stop flag, and the rest carry the values into the next run.</div>
+</section>
+<section class="slide" data-chapter="Control flow">
+<h2>A register lends one element at a time</h2><div class="center"><svg viewBox="0 0 1540 440" width="1540"  xmlns="http://www.w3.org/2000/svg"><rect x="0" y="70" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><rect x="46" y="70" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><rect x="92" y="70" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><text x="70" y="54" class="mono" font-size="24" fill="#15122E" text-anchor="middle">%r</text><polyline points="140,90 288,90" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><rect x="290" y="54" width="150" height="352" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="365.0" y="230.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">borrow %k</text><polyline points="440,90 1078,90" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><rect x="700" y="26" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><rect x="746" y="26" width="40" height="40" rx="6" fill="#FFFFFF" stroke="#6D3BD8" stroke-width="2.5" stroke-dasharray="6 5"/><rect x="792" y="26" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><text x="850" y="54" class="mono" font-size="22" fill="#6B6884" text-anchor="start">lent=1</text><polyline points="440,230 1078,230" fill="none" stroke="#6D3BD8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#acc)"/><text x="760" y="216" class="mono" font-size="24" fill="#6D3BD8" text-anchor="middle">%s: Slot</text><polyline points="440,370 638,370" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="540" y="356" class="mono" font-size="24" fill="#6B6884" text-anchor="middle">%a0</text><rect x="640" y="334" width="160" height="72" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="720.0" y="370.0" class="mono" font-size="26" fill="#15122E" text-anchor="middle" dominant-baseline="central">h</text><polyline points="800,370 1078,370" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><text x="940" y="356" class="mono" font-size="24" fill="#6B6884" text-anchor="middle">%a1</text><rect x="1080" y="54" width="150" height="352" rx="12" fill="#FFFFFF" stroke="#15122E" stroke-width="2.5"/><text x="1155.0" y="230.0" class="mono" font-size="24" fill="#15122E" text-anchor="middle" dominant-baseline="central">release</text><polyline points="1230,230 1378,230" fill="none" stroke="#15122E" stroke-width="3" marker-end="url(#ink)"/><rect x="1380" y="210" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><rect x="1426" y="210" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><rect x="1472" y="210" width="40" height="40" rx="6" fill="#EFE8FD" stroke="#6D3BD8" stroke-width="2.5"/><text x="1450" y="194" class="mono" font-size="24" fill="#15122E" text-anchor="middle">%r2</text></svg></div>
+<div class="result" data-step="1">The slot names the empty element, and <code>release</code> fills that element with the wire again.</div>
+</section>
+<section class="slide" data-chapter="Checks">
+<h2>The verifier checks each graph</h2><div class="rules"><div><code>Scope</code><span>A graph reads only its ports, its captures and its own nodes, and it has no cycle.</span></div><div><code>SingleUse</code><span>Each wire, register and slot has exactly one user in its graph.</span></div><div><code>Capture</code><span>A capture holds a classical value, and the kernel graph has no capture.</span></div><div><code>Type</code><span>Each operand and each result has the type its statement expects.</span></div></div>
+<div class="result" data-step="1">Each rule reads one graph at a time. Borrow checking across loops and registers is left to Kirin.</div>
+</section>
+<section class="slide" data-chapter="Pipeline">
+<h2>From text to machine</h2><div class="flow"><div class="stage">.kirin text</div><div class="arrow"><svg viewBox="0 0 44 20"><path d="M2 10 H34" stroke="#15122E" stroke-width="3"/><path d="M32 3 L42 10 L32 17 Z" fill="#15122E"/></svg></div><div class="stage">parse</div><div class="arrow"><svg viewBox="0 0 44 20"><path d="M2 10 H34" stroke="#15122E" stroke-width="3"/><path d="M32 3 L42 10 L32 17 Z" fill="#15122E"/></svg></div><div class="stage">verify</div><div class="arrow"><svg viewBox="0 0 44 20"><path d="M2 10 H34" stroke="#15122E" stroke-width="3"/><path d="M32 3 L42 10 L32 17 Z" fill="#15122E"/></svg></div><div class="stage">address analysis</div><div class="arrow"><svg viewBox="0 0 44 20"><path d="M2 10 H34" stroke="#15122E" stroke-width="3"/><path d="M32 3 L42 10 L32 17 Z" fill="#15122E"/></svg></div><div class="stage">rewrite<i>cancel, merge, fold</i></div><div class="arrow"><svg viewBox="0 0 44 20"><path d="M2 10 H34" stroke="#15122E" stroke-width="3"/><path d="M32 3 L42 10 L32 17 Z" fill="#15122E"/></svg></div><div class="targets"><div class="stage hot">ppvm</div><div class="stage">Graphviz</div></div></div>
+</section>
+<script>
+// The deck shows one slide at a time. Each key press reveals the next build step of the slide,
+// then moves to the next slide. A URL such as ir-design.html#3.1 opens slide 3 at build step 1.
+const slides = [...document.querySelectorAll(".slide")];
+slides.forEach((slide, number) => {
+  if (!slide.dataset.chapter) return;
+  const foot = document.createElement("div");
+  foot.className = "foot";
+  foot.innerHTML = `<span class="chapter">${slide.dataset.chapter}</span><span>${number + 1}</span>`;
+  slide.appendChild(foot);
+});
+let index = 0;
+let step = 0;
+const steps = (slide) => Math.max(0, ...[...slide.querySelectorAll("[data-step]")].map((part) => Number(part.dataset.step)));
+function show() {
+  slides.forEach((slide, number) => slide.classList.toggle("active", number === index));
+  slides[index].querySelectorAll("[data-step]").forEach((part) => part.classList.toggle("hidden", Number(part.dataset.step) > step));
+  history.replaceState(null, "", `#${index + 1}.${step}`);
+}
+function next() {
+  if (step < steps(slides[index])) step += 1;
+  else if (index < slides.length - 1) { index += 1; step = 0; }
+  show();
+}
+function previous() {
+  if (step > 0) step -= 1;
+  else if (index > 0) { index -= 1; step = steps(slides[index]); }
+  show();
+}
+function fit() {
+  const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  slides.forEach((slide) => { slide.style.transform = `scale(${scale})`; });
+}
+document.addEventListener("keydown", (event) => {
+  if (["ArrowRight", " ", "PageDown"].includes(event.key)) next();
+  if (["ArrowLeft", "PageUp"].includes(event.key)) previous();
+});
+document.addEventListener("click", next);
+window.addEventListener("resize", fit);
+const [slideNumber, stepNumber] = location.hash.slice(1).split(".").map(Number);
+if (slideNumber) { index = Math.min(slides.length, slideNumber) - 1; step = stepNumber || 0; }
+fit();
+show();
+</script>
+</body>
+</html>

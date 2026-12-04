@@ -3,7 +3,7 @@
 mod common;
 
 use kirin::prelude::*;
-use squin::Squin;
+use squin::Program;
 use squin::emit::ppvm::{self, PpvmError};
 
 /// Flip `r[k]` for each `k` in `0..2` of a 3-qubit register, then measure the register.
@@ -14,79 +14,70 @@ const FLIP_TWO: &str = "
     %two = constant 2 -> Int;
     %zero = constant 0 -> Int;
     %one = constant 1 -> Int;
-    %r0 = alloc_register %n -> Register[3];
-    %r3 = for %zero in %zero..%two step %one iter_args(%r0) do block ^body(%k: Int, %r: Register[3]) {
-      %r1, %s, %a0 = borrow %r, %k -> Register[3; lent=1];
-      %a1 = circuit %a0 digraph ^g(%w: Wire) {
-        %w1 = x %w;
-        yield %w1;
-      } -> Wire;
-      %r2 = release %r1, %s, %a1 -> Register[3];
+    %r0 = alloc_register %n -> Tensor[Wire; 3];
+    %r3 = for %zero..%two step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
+      %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 3; lent=1];
+      %a1 = x %a0;
+      %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
       yield %r2;
-    } -> Register[3];
-    %r4, %bits = measure_register %r3 -> Register[3], MeasurementResults[3];
+    } -> Tensor[Wire; 3];
+    %r4, %bits = measure_register %r3 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
     free_register %r4;
-    ret %zero;";
+    yield %zero;";
 
-/// Emit the kernel `body` and return its instructions without comments.
 /// Flip `r[k]` three times in an inner loop for each `k` in `0..2`, then measure the register.
 ///
 /// The inner loop carries a wire whose qubit is known only at run time.
+/// The outer graph passes `%n` to the inner loop as the end of its range.
 const NESTED: &str = "
     %n = constant 3 -> Int;
     %two = constant 2 -> Int;
     %zero = constant 0 -> Int;
     %one = constant 1 -> Int;
-    %r0 = alloc_register %n -> Register[3];
-    %r3 = for %zero in %zero..%two step %one iter_args(%r0) do block ^outer(%k: Int, %r: Register[3]) {
-      %r1, %s, %a0 = borrow %r, %k -> Register[3; lent=1];
-      %a2 = for %zero in %zero..%n step %one iter_args(%a0) do block ^inner(%j: Int, %w: Wire) {
-        %w2 = circuit %w digraph ^g(%v: Wire) {
-          %v1 = x %v;
-          yield %v1;
-        } -> Wire;
+    %r0 = alloc_register %n -> Tensor[Wire; 3];
+    %r3 = for %zero..%two step %one (%r0, %n) do digraph ^outer(%k: Int, %r: Tensor[Wire; 3]) capture(%m: Int) {
+      %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 3; lent=1];
+      %start = constant 0 -> Int;
+      %step = constant 1 -> Int;
+      %a2 = for %start..%m step %step (%a0) do digraph ^inner(%j: Int, %w: Wire) {
+        %w2 = x %w;
         yield %w2;
       } -> Wire;
-      %r2 = release %r1, %s, %a2 -> Register[3];
+      %r2 = release %r1, %s, %a2 -> Tensor[Wire; 3];
       yield %r2;
-    } -> Register[3];
-    %r4, %bits = measure_register %r3 -> Register[3], MeasurementResults[3];
+    } -> Tensor[Wire; 3];
+    %r4, %bits = measure_register %r3 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
     free_register %r4;
-    ret %zero;";
+    yield %zero;";
 
 /// Flip `r[k]` once if `k` is 0 and twice in total otherwise, for each `k` in `0..3`.
 ///
-/// A `conditional` arm flips the lent wire when `k` is 0, and a gate after
-/// the `conditional` flips its wire result. So `r[0]` ends in 0, and the other
-/// elements end in 1.
+/// An `if` arm flips the lent wire when `k` is 0, and a gate after the `if`
+/// flips its wire result. So `r[0]` ends in 0, and the other elements end in 1.
 const BRANCHED: &str = "
     %n = constant 3 -> Int;
     %zero = constant 0 -> Int;
     %one = constant 1 -> Int;
-    %r0 = alloc_register %n -> Register[3];
-    %r3 = for %zero in %zero..%n step %one iter_args(%r0) do block ^body(%k: Int, %r: Register[3]) {
-      %r1, %s, %a0 = borrow %r, %k -> Register[3; lent=1];
-      %first = eq %k, %zero -> Bool;
-      %a1 = conditional %first (%a0) then block ^yes(%t: Wire) {
-        %t2 = circuit %t digraph ^f(%v: Wire) {
-          %v1 = x %v;
-          yield %v1;
-        } -> Wire;
+    %r0 = alloc_register %n -> Tensor[Wire; 3];
+    %r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
+      %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 3; lent=1];
+      %origin = constant 0 -> Int;
+      %first = eq %k, %origin -> Bool;
+      %a1 = if %first (%a0) then digraph ^yes(%t: Wire) {
+        %t2 = x %t;
         yield %t2;
-      } else block ^no(%e: Wire) {
+      } else digraph ^no(%e: Wire) {
         yield %e;
       } -> Wire;
-      %a2 = circuit %a1 digraph ^g(%v: Wire) {
-        %v1 = x %v;
-        yield %v1;
-      } -> Wire;
-      %r2 = release %r1, %s, %a2 -> Register[3];
+      %a2 = x %a1;
+      %r2 = release %r1, %s, %a2 -> Tensor[Wire; 3];
       yield %r2;
-    } -> Register[3];
-    %r4, %bits = measure_register %r3 -> Register[3], MeasurementResults[3];
+    } -> Tensor[Wire; 3];
+    %r4, %bits = measure_register %r3 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
     free_register %r4;
-    ret %zero;";
+    yield %zero;";
 
+/// Emit the kernel `body` and return its instructions without comments.
 fn emit(body: &str) -> Result<String, PpvmError> {
     ppvm::emit(&common::kernel("", body), "kernel", "main").map(|text| common::instructions(&text))
 }
@@ -111,15 +102,13 @@ fn a_borrow_at_a_loop_index_reads_the_register_table() {
 
 #[test]
 fn two_loops_over_one_register_share_one_table() {
-    let second_loop = "%r5 = for %zero in %zero..%two step %one iter_args(%r3) do block ^again(%j: Int, %q: Register[3]) {
-      %q1, %t, %b0 = borrow %q, %j -> Register[3; lent=1];
-      %b1 = circuit %b0 digraph ^h(%v: Wire) {
-        %v1 = x %v;
-        yield %v1;
-      } -> Wire;
-      %q2 = release %q1, %t, %b1 -> Register[3];
+    let second_loop =
+        "%r5 = for %zero..%two step %one (%r3) do digraph ^again(%j: Int, %q: Tensor[Wire; 3]) {
+      %q1, %t, %b0 = borrow %q, %j -> Tensor[Wire; 3; lent=1];
+      %b1 = x %b0;
+      %q2 = release %q1, %t, %b1 -> Tensor[Wire; 3];
       yield %q2;
-    } -> Register[3];
+    } -> Tensor[Wire; 3];
     %r4, %bits = measure_register %r5";
     let body = FLIP_TWO.replace("%r4, %bits = measure_register %r3", second_loop);
     let text = emit(&body).unwrap();
@@ -129,9 +118,9 @@ fn two_loops_over_one_register_share_one_table() {
 
 #[test]
 fn a_borrow_at_a_known_index_needs_no_table() {
-    let mut pipeline: Pipeline<StageInfo<Squin>> = Pipeline::new();
+    let mut pipeline = Program::new();
     pipeline
-        .parse(include_str!("../examples/address.kirin"))
+        .parse(include_str!("kernels/address.kirin"))
         .unwrap();
     let text = common::instructions(&ppvm::emit(&pipeline, "kernel", "main").unwrap());
     assert!(!text.contains("heap_alloc"), "{text}");
@@ -145,15 +134,15 @@ fn a_replace_at_a_loop_index_is_an_error() {
     let body = "%n = constant 2 -> Int;
                 %zero = constant 0 -> Int;
                 %one = constant 1 -> Int;
-                %r0 = alloc_register %n -> Register[2];
-                %r3 = for %zero in %zero..%n step %one iter_args(%r0) do block ^body(%k: Int, %r: Register[2]) {
+                %r0 = alloc_register %n -> Tensor[Wire; 2];
+                %r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 2]) {
                   %w0 = alloc;
-                  %r1, %old = replace %r, %k, %w0 -> Register[2];
+                  %r1, %old = replace %r, %k, %w0 -> Tensor[Wire; 2];
                   free %old;
                   yield %r1;
-                } -> Register[2];
+                } -> Tensor[Wire; 2];
                 free_register %r3;
-                ret %zero;";
+                yield %zero;";
     let error = emit(body).unwrap_err();
     assert!(matches!(error, PpvmError::Unsupported(_)), "{error}");
     assert!(
@@ -177,7 +166,7 @@ fn an_inner_loop_carries_the_qubit_index_of_a_run_time_wire() {
 }
 
 #[test]
-fn a_conditional_stores_the_qubit_index_of_its_wire_result() {
+fn an_if_stores_the_qubit_index_of_its_wire_result() {
     let text = emit(BRANCHED).unwrap();
     // Each arm stores the index of its yield in the slot of the result.
     assert_eq!(text.matches("cpu::cpu.store u64,").count(), 3, "{text}");
@@ -196,7 +185,7 @@ mod bytecode {
     }
 
     #[test]
-    fn a_conditional_passes_the_lent_element_to_the_next_gate() {
+    fn an_if_passes_the_lent_element_to_the_next_gate() {
         let outcomes = common::ppvm::run(&common::kernel("", super::BRANCHED));
         assert_eq!(outcomes, [Zero, One, One]);
     }

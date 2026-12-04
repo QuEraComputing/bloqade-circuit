@@ -1,6 +1,9 @@
 //! Run rewrites as passes over one stage of a pipeline.
 
 mod fold;
+mod noise;
+
+pub use noise::NoiseModel;
 
 use kirin::ir::walk::KeepOrderReverseBFS;
 use kirin::prelude::*;
@@ -13,7 +16,7 @@ use crate::rewrite::rules;
 ///
 /// The result is the number of pairs that the pass removed.
 pub fn cancel_gates<S>(
-    pipeline: &mut Pipeline<S>,
+    pipeline: &mut kirin::prelude::Program<S>,
     stage: CompileStage,
 ) -> Result<usize, StagePassError>
 where
@@ -26,7 +29,7 @@ where
 ///
 /// The result is the number of rotations that the pass removed.
 pub fn merge_rotations<S>(
-    pipeline: &mut Pipeline<S>,
+    pipeline: &mut kirin::prelude::Program<S>,
     stage: CompileStage,
 ) -> Result<usize, StagePassError>
 where
@@ -35,11 +38,11 @@ where
     run(pipeline, stage, &rules::merge_rotations())
 }
 
-/// Merge the phase rotations of each block that act on the same parity of qubits.
+/// Merge the phase rotations of each graph that act on the same parity of qubits.
 ///
 /// The result is the number of gates that the pass removed.
 pub fn fold_phases<S>(
-    pipeline: &mut Pipeline<S>,
+    pipeline: &mut kirin::prelude::Program<S>,
     stage: CompileStage,
 ) -> Result<usize, StagePassError>
 where
@@ -48,10 +51,27 @@ where
     pipeline.run_pass::<Squin, _, _, _>(stage, fold::apply)
 }
 
+/// Add a noise channel after each gate, as `model` says.
+///
+/// The result is the number of channels that the pass added.
+pub fn add_noise<S>(
+    pipeline: &mut kirin::prelude::Program<S>,
+    stage: CompileStage,
+    model: NoiseModel,
+) -> Result<usize, StagePassError>
+where
+    S: StageMeta + HasStageInfo<Squin>,
+{
+    pipeline.run_pass::<Squin, _, _, _>(stage, |rewriter| noise::apply(rewriter, model))
+}
+
 /// Run every gate rule until no rule changes the program.
 ///
 /// The result is the number of rewrites.
-pub fn simplify<S>(pipeline: &mut Pipeline<S>, stage: CompileStage) -> Result<usize, StagePassError>
+pub fn simplify<S>(
+    pipeline: &mut kirin::prelude::Program<S>,
+    stage: CompileStage,
+) -> Result<usize, StagePassError>
 where
     S: StageMeta + HasStageInfo<Squin>,
 {
@@ -60,21 +80,19 @@ where
 
 /// Run `rules` with Kirin's driver and return the number of rule applications that edited the program.
 ///
-/// The reverse walk visits the users of a gate before the gate itself. Each
-/// sweep fixes its visit order at its start, so a rule can erase the
-/// statement that it visits.
+/// The reverse walk seeds each sweep with the users of a gate before the gate
+/// itself. The driver skips a statement that an earlier rule erased, and it
+/// visits again the users of each statement that a rule changed.
 fn run<S>(
-    pipeline: &mut Pipeline<S>,
+    pipeline: &mut kirin::prelude::Program<S>,
     stage: CompileStage,
     rules: &RuleSet<Squin>,
 ) -> Result<usize, StagePassError>
 where
     S: StageMeta + HasStageInfo<Squin>,
 {
-    let driver = RewriteDriver::new(rules);
-    let summary = pipeline.run_pass::<Squin, _, _, _>(stage, |rewriter| {
-        driver.run::<KeepOrderReverseBFS>(rewriter)
-    })?;
+    let driver = RewriteDriver::new(rules).walk_order::<KeepOrderReverseBFS>();
+    let summary = pipeline.run_pass::<Squin, _, _, _>(stage, |rewriter| driver.run(rewriter))?;
     Ok(summary.applied)
 }
 
@@ -82,7 +100,10 @@ where
 ///
 /// The order is `simplify`, `fold_phases`, and `simplify` again, because a
 /// merged phase can leave a new pair of inverse gates.
-pub fn optimize<S>(pipeline: &mut Pipeline<S>, stage: CompileStage) -> Result<usize, StagePassError>
+pub fn optimize<S>(
+    pipeline: &mut kirin::prelude::Program<S>,
+    stage: CompileStage,
+) -> Result<usize, StagePassError>
 where
     S: StageMeta + HasStageInfo<Squin>,
 {

@@ -3,6 +3,7 @@
 use kirin::parsers::parse_ast;
 use kirin::prelude::*;
 use kirin_arith::ArithType;
+use squin::ir::types::Element;
 use squin::{Length, Scalar, SquinType};
 
 /// Return one value of each type shape, with known and unknown lengths.
@@ -34,9 +35,15 @@ fn samples() -> Vec<SquinType> {
         .map(SquinType::Number),
     );
     for len in lengths {
-        types.push(SquinType::MeasurementResults(len));
-        types.push(SquinType::Register { len, lent: 0 });
-        types.push(SquinType::Register { len, lent: 1 });
+        for element in [
+            Element::MeasurementResult,
+            Element::Bool,
+            Element::Number(ArithType::I64),
+        ] {
+            types.push(SquinType::tensor(element, len));
+        }
+        types.push(SquinType::register(len));
+        types.push(SquinType::wire_tensor(len, 1));
     }
     types
 }
@@ -70,10 +77,7 @@ fn join_and_meet_are_associative() {
 #[test]
 fn registers_with_different_lent_counts_are_unrelated() {
     let whole = SquinType::register(Length::Known(2));
-    let lent = SquinType::Register {
-        len: Length::Known(2),
-        lent: 1,
-    };
+    let lent = SquinType::wire_tensor(Length::Known(2), 1);
     assert_eq!(whole.join(&lent), SquinType::Any);
     assert_eq!(whole.meet(&lent), SquinType::Bottom);
 }
@@ -88,12 +92,12 @@ fn each_type_prints_to_text_that_parses_to_the_same_type() {
 
 #[test]
 fn a_register_type_prints_its_lent_count_only_if_it_is_positive() {
-    assert_eq!(SquinType::register(Length::Any).to_string(), "Register[?]");
-    let lent = SquinType::Register {
-        len: Length::Known(3),
-        lent: 2,
-    };
-    assert_eq!(lent.to_string(), "Register[3; lent=2]");
+    assert_eq!(
+        SquinType::register(Length::Any).to_string(),
+        "Tensor[Wire; ?]"
+    );
+    let lent = SquinType::wire_tensor(Length::Known(3), 2);
+    assert_eq!(lent.to_string(), "Tensor[Wire; 3; lent=2]");
 }
 
 #[test]

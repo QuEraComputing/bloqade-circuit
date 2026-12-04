@@ -7,7 +7,7 @@ use kirin::prelude::*;
 use super::group::{Group, Occurrence, Phase, phase};
 use super::parity::Parity;
 use crate::ir::Squin;
-use crate::ir::dialects::gate::Gate;
+use crate::ir::dialects::gate::{ControlledName, Gate, PauliName};
 use crate::ir::traits::Threads;
 use crate::ir::types::SquinType;
 
@@ -48,10 +48,12 @@ impl Scan {
             inputs
         } else {
             match gate {
-                Gate::X(_) => vec![inputs[0].flipped()],
-                Gate::CX(_) => vec![inputs[0].clone(), inputs[1].plus(&inputs[0])],
+                Gate::Pauli(pauli) if pauli.name == PauliName::X => vec![inputs[0].flipped()],
+                Gate::Controlled(gate) if gate.name == ControlledName::CX => {
+                    vec![inputs[0].clone(), inputs[1].plus(&inputs[0])]
+                }
                 // A `cz` is diagonal, so it keeps the value of each qubit.
-                Gate::CZ(_) => inputs,
+                Gate::Controlled(gate) if gate.name == ControlledName::CZ => inputs,
                 _ => threads.iter().map(|_| self.fresh()).collect(),
             }
         };
@@ -102,9 +104,9 @@ impl Scan {
     }
 }
 
-/// Check whether `statement` consumes a wire or owns a block.
+/// Check whether `statement` consumes a wire or owns a graph, as control flow does.
 fn ends_groups(stage: &StageInfo<Squin>, statement: Statement) -> bool {
     let mut operands = statement.arguments(stage);
     let consumes = operands.any(|value| *value.expect_info(stage).ty() == SquinType::Wire);
-    consumes || statement.blocks(stage).next().is_some()
+    consumes || statement.definition(stage).digraphs().next().is_some()
 }

@@ -1,22 +1,19 @@
 //! Check that another language can wrap the squin dialects.
 //!
-//! The language holds only Kirin functions and the squin qubit and gate
-//! dialects. It must use `SquinType`, because every statement of one Kirin
+//! The language holds only the squin kernel, qubit and gate dialects. It must use `SquinType`, because every statement of one Kirin
 //! language shares one type.
 
 use kirin::prelude::*;
-use kirin_function::{Function, Return};
+use squin::ir::dialects::kernel::Kernel;
 use squin::ir::dialects::{gate, qubit};
 use squin::{SquinType, Threads};
 
-/// Combine the squin gate and qubit dialects with Kirin functions.
+/// Combine the squin gate and qubit dialects with the squin kernel.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[kirin(builders, type = SquinType)]
 enum SmallLanguage {
     #[wraps]
-    Function(Function<SquinType>),
-    #[wraps]
-    Return(Return<SquinType>),
+    Kernel(Kernel),
     #[wraps(lift_project_from(qubit::Alloc, qubit::Free, qubit::Measure, qubit::Reset))]
     Qubit(qubit::QubitOp),
     #[wraps]
@@ -24,25 +21,25 @@ enum SmallLanguage {
 }
 
 const PROGRAM: &str = "stage @small fn @main() -> MeasurementResult;
-specialize @small fn @main() -> MeasurementResult cfg {
-  ^entry() {
-    %a0 = alloc;
-    %a1 = h %a0;
-    %a2, %bit = measure %a1;
-    free %a2;
-    ret %bit;
-  }
+specialize @small fn @main() -> MeasurementResult digraph ^main() {
+  %a0 = alloc;
+  %a1 = h %a0;
+  %a2, %bit = measure %a1;
+  free %a2;
+  yield %bit;
 }
 ";
 
 #[test]
 fn another_language_parses_and_prints_the_squin_statements() {
-    let mut pipeline: Pipeline<StageInfo<SmallLanguage>> = Pipeline::new();
+    let mut pipeline: kirin::prelude::Program<StageInfo<SmallLanguage>> =
+        kirin::prelude::Program::new();
     pipeline.parse(PROGRAM).expect("the program parses");
     let printed = pipeline.sprint();
     assert!(printed.contains("%a1 = h %a0;"), "{printed}");
     assert!(printed.contains("measure %a1;"), "{printed}");
-    let mut reparsed: Pipeline<StageInfo<SmallLanguage>> = Pipeline::new();
+    let mut reparsed: kirin::prelude::Program<StageInfo<SmallLanguage>> =
+        kirin::prelude::Program::new();
     reparsed.parse(&printed).expect("the printed text parses");
     assert_eq!(printed, reparsed.sprint());
 }

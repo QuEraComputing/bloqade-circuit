@@ -8,11 +8,12 @@
 //! and never a measurement.
 //!
 //! A pattern only matches a gate whose operand comes from a gate in the same
-//! body. A gate inside a `circuit` reads a port of that graph, so two gates
-//! in different circuits never match.
+//! graph. A gate inside a loop graph reads a port of that graph, so a gate
+//! inside a loop never matches a gate outside it.
 
 mod cancel;
 mod merge;
+mod ops;
 
 use kirin_rewrite::{PatternRule, RuleSet};
 use kirin_wildcard::PatternLanguage;

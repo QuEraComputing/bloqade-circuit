@@ -14,6 +14,7 @@ use crate::ir::types::SquinType;
 
 /// Allocate one qubit in the zero state.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
 #[chumsky(format = "$alloc")]
 pub struct Alloc {
@@ -23,14 +24,20 @@ pub struct Alloc {
 
 /// End the life of the qubit of `wire`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
 #[chumsky(format = "$free {wire}")]
 pub struct Free {
     pub wire: SSAValue,
 }
 
-/// Measure the qubit of `wire` and keep the qubit.
+/// Measure the qubit of `wire`, and keep the qubit.
+///
+/// The wire orders the measurements of one qubit. Two measurements of
+/// different qubits have no fixed order, so code reads each outcome by its
+/// result value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
 #[chumsky(format = "$measure {wire}")]
 pub struct Measure {
@@ -43,6 +50,7 @@ pub struct Measure {
 
 /// Reset the qubit of `wire` to the zero state.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
 #[chumsky(format = "$reset {wire}")]
 pub struct Reset {
@@ -53,6 +61,7 @@ pub struct Reset {
 
 /// Hold one statement of the qubit dialect.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint, Interpretable)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[wraps]
 #[kirin(builders, type = SquinType)]
 pub enum QubitOp {

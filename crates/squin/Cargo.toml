@@ -22,9 +22,24 @@ kirin-scf.workspace = true
 kirin-wildcard.workspace = true
 petgraph.workspace = true
 ppvm-vihaco = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
 smallvec.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [features]
 # Turn emitted ppvm source text into `.ssb` bytecode with ppvm's own encoder.
 ppvm = ["dep:ppvm-vihaco"]
+# Derive serde's `Serialize` and `Deserialize` for every statement and type, so a pipeline can be stored as JSON.
+serde = [
+    "dep:serde",
+    "kirin/serde",
+    "kirin-arith/serde",
+    "kirin-bitwise/serde",
+    "kirin-cmp/serde",
+    "kirin-constant/serde",
+    "kirin-function/serde",
+    "kirin-scf/serde",
+]

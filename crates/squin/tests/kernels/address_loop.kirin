@@ -1,0 +1,17 @@
+stage @kernel fn @main() -> Tensor[MeasurementResult; 3];
+
+specialize @kernel fn @main() -> Tensor[MeasurementResult; 3] digraph ^main() {
+  %n = constant 3 -> Int;
+  %zero = constant 0 -> Int;
+  %one = constant 1 -> Int;
+  %r0 = alloc_register %n -> Tensor[Wire; 3];
+  %r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
+    %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 3; lent=1];
+    %a1 = h %a0;
+    %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
+    yield %r2;
+  } -> Tensor[Wire; 3];
+  %r4, %bits = measure_register %r3 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
+  free_register %r4;
+  yield %bits;
+}

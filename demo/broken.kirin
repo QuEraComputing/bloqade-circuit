@@ -1,0 +1,17 @@
+stage @kernel fn @main() -> Int;
+
+specialize @kernel fn @main() -> Int digraph ^main() {
+  %a0 = alloc;
+  %b0 = alloc;
+  %a1 = h %a0;
+  // The wire %b0 is freed twice.
+  free %b0;
+  free %b0;
+  // The wire %a1 is used twice, by the measurement and by the x gate.
+  %a2, %m = measure %a1;
+  %a3 = x %a1;
+  free %a2;
+  free %a3;
+  %n = constant 0 -> Int;
+  yield %n;
+}

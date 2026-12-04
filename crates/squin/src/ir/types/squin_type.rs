@@ -3,13 +3,14 @@ use std::fmt;
 
 use kirin::prelude::{HasBottom, HasTop, Lattice, Placeholder, TypeLattice};
 
-use super::Length;
+use super::{Element, Length, TensorType, Tuple};
 
 /// Name the type of each value of a squin program.
 ///
-/// `Wire`, `Slot` and `Register` are the linear types. A program must use each
+/// `Wire`, `Slot` and a tensor of wires are the linear types. A program must use each
 /// value of a linear type exactly once.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SquinType {
     /// The type of a value that the compiler knows nothing about.
     Any,
@@ -21,25 +22,24 @@ pub enum SquinType {
     Bool,
     /// The result of one measurement.
     MeasurementResult,
-    /// An immutable array of measurement results.
-    MeasurementResults(Length),
+    /// Store elements in row-major order. A wire tensor carries its outstanding borrow count.
+    Tensor(TensorType<Element>),
     /// One qubit at one point in the program.
     Wire,
     /// A token for one empty element of a register.
     ///
     /// `borrow` makes the token, and `release` consumes it to fill the element.
     Slot,
-    /// An array of qubits, of which `lent` elements are empty.
+    /// The results of a kernel with more than one result, such as `(Wire, MeasurementResult)`.
     ///
-    /// `Register[3]` holds 3 qubits. `Register[3; lent=1]` has lent 1 of them
-    /// to a wire.
-    Register { len: Length, lent: u32 },
+    /// Only a signature holds a tuple. No value has a tuple type.
+    Tuple(Tuple),
 }
 
 impl SquinType {
     /// Return the type of a register of `len` qubits with every element in place.
     pub fn register(len: Length) -> Self {
-        SquinType::Register { len, lent: 0 }
+        Self::tensor(Element::Wire, len)
     }
 
     /// Check whether the type belongs to Kirin's arithmetic dialect.
@@ -49,68 +49,54 @@ impl SquinType {
 
     /// Check whether a program must use a value of this type exactly once.
     pub fn is_linear(self) -> bool {
-        matches!(
-            self,
-            SquinType::Wire | SquinType::Slot | SquinType::Register { .. }
-        )
+        match self {
+            Self::Tensor(tensor) => tensor.element.ty().is_linear(),
+            Self::Wire | Self::Slot => true,
+            _ => false,
+        }
     }
 }
 
 impl Lattice for SquinType {
     fn is_subseteq(&self, other: &Self) -> bool {
-        use SquinType::{Any, Bottom, MeasurementResults, Register};
+        use SquinType::{Any, Bottom, Tensor};
         match (*self, *other) {
             (Bottom, _) | (_, Any) => true,
-            (MeasurementResults(left), MeasurementResults(right)) => left.is_subseteq(right),
-            (
-                Register { len, lent },
-                Register {
-                    len: other_len,
-                    lent: other_lent,
-                },
-            ) => lent == other_lent && len.is_subseteq(other_len),
+            (Tensor(a), Tensor(b)) => {
+                a.element == b.element && a.lent == b.lent && a.shape.is_subseteq(b.shape)
+            }
+            (SquinType::Tuple(left), SquinType::Tuple(right)) => left.is_subseteq(right),
             (left, right) => left == right,
         }
     }
 
     fn join(&self, other: &Self) -> Self {
-        use SquinType::{Any, Bottom, MeasurementResults, Register};
+        use SquinType::{Any, Bottom, Tensor};
         match (*self, *other) {
             (Bottom, ty) | (ty, Bottom) => ty,
-            (MeasurementResults(left), MeasurementResults(right)) => {
-                MeasurementResults(left.join(right))
+            (Tensor(a), Tensor(b)) if a.element == b.element && a.lent == b.lent => a
+                .shape
+                .join(b.shape)
+                .map_or(Any, |shape| Tensor(TensorType { shape, ..a })),
+            (SquinType::Tuple(left), SquinType::Tuple(right)) => {
+                left.join(right).map_or(Any, SquinType::Tuple)
             }
-            (
-                Register { len, lent },
-                Register {
-                    len: other_len,
-                    lent: other_lent,
-                },
-            ) if lent == other_lent => Register {
-                len: len.join(other_len),
-                lent,
-            },
             (left, right) if left == right => left,
             _ => Any,
         }
     }
 
     fn meet(&self, other: &Self) -> Self {
-        use SquinType::{Any, Bottom, MeasurementResults, Register};
+        use SquinType::{Any, Bottom, Tensor};
         match (*self, *other) {
             (Any, ty) | (ty, Any) => ty,
-            (MeasurementResults(left), MeasurementResults(right)) => {
-                left.meet(right).map_or(Bottom, MeasurementResults)
+            (Tensor(a), Tensor(b)) if a.element == b.element && a.lent == b.lent => a
+                .shape
+                .meet(b.shape)
+                .map_or(Bottom, |shape| Tensor(TensorType { shape, ..a })),
+            (SquinType::Tuple(left), SquinType::Tuple(right)) => {
+                left.meet(right).map_or(Bottom, SquinType::Tuple)
             }
-            (
-                Register { len, lent },
-                Register {
-                    len: other_len,
-                    lent: other_lent,
-                },
-            ) if lent == other_lent => len
-                .meet(other_len)
-                .map_or(Bottom, |len| Register { len, lent }),
             (left, right) if left == right => left,
             _ => Bottom,
         }
@@ -145,11 +131,16 @@ impl fmt::Display for SquinType {
             SquinType::Number(ty) => write!(f, "{ty}"),
             SquinType::Bool => write!(f, "Bool"),
             SquinType::MeasurementResult => write!(f, "MeasurementResult"),
-            SquinType::MeasurementResults(len) => write!(f, "MeasurementResults[{len}]"),
+            SquinType::Tensor(tensor) => {
+                write!(f, "Tensor[{}; {}", tensor.element, tensor.shape)?;
+                if tensor.lent != 0 {
+                    write!(f, "; lent={}", tensor.lent)?;
+                }
+                write!(f, "]")
+            }
             SquinType::Wire => write!(f, "Wire"),
             SquinType::Slot => write!(f, "Slot"),
-            SquinType::Register { len, lent: 0 } => write!(f, "Register[{len}]"),
-            SquinType::Register { len, lent } => write!(f, "Register[{len}; lent={lent}]"),
+            SquinType::Tuple(tuple) => write!(f, "{tuple}"),
         }
     }
 }

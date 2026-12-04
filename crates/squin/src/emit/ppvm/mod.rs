@@ -28,11 +28,10 @@ mod rules;
 mod source;
 mod table;
 
-use kirin::prelude::*;
 use kirin_interpreter::dialect::{SemanticKey, SparseForwardShape};
 
 use crate::analysis::address;
-use crate::ir::{Squin, query};
+use crate::ir::{Program, query};
 use crate::verify::verify;
 pub use engine::PpvmEmitter;
 pub use error::PpvmError;
@@ -45,25 +44,22 @@ impl SemanticKey for EmitPpvm {
 }
 
 /// Write the function `function` of the stage `stage` as ppvm `.sst` source text.
-pub fn emit(
-    pipeline: &Pipeline<StageInfo<Squin>>,
-    stage: &str,
-    function: &str,
-) -> Result<String, PpvmError> {
+pub fn emit(pipeline: &Program, stage: &str, function: &str) -> Result<String, PpvmError> {
     let unknown = || PpvmError::UnknownStage(stage.to_string());
     let id = pipeline.stage_by_name(stage).ok_or_else(unknown)?;
     let program = pipeline.stage(id).ok_or_else(unknown)?;
+    let program = program.squin().ok_or_else(|| {
+        PpvmError::Unsupported(format!("the stage @{stage}, whose language is no `Squin`"))
+    })?;
     verify(program).map_err(PpvmError::Invalid)?;
     let addresses = address::analyze(pipeline, stage, function)?;
-    let blocks = query::body_blocks(program, addresses.definition());
-    let [entry] = blocks[..] else {
-        let count = blocks.len();
-        return Err(PpvmError::Unsupported(format!(
-            "a function body with {count} blocks"
-        )));
-    };
+    let body = query::kernel_graph(program, addresses.definition()).ok_or_else(|| {
+        PpvmError::Unsupported(format!("the function @{function}, which is no kernel"))
+    })?;
     let mut emitter = PpvmEmitter::new(program, id, &addresses);
-    emitter.block(entry)?;
+    emitter.graph(body)?;
+    // ppvm reads the measurement record, so the kernel's return value is unused.
+    emitter.line("cpu::cpu.ret 0".to_string());
     Ok(emitter.finish())
 }
 
@@ -72,11 +68,7 @@ pub fn emit(
 /// The function writes the `.sst` text first. ppvm's own encoder then
 /// resolves its labels and types and packs the instructions.
 #[cfg(feature = "ppvm")]
-pub fn bytecode(
-    pipeline: &Pipeline<StageInfo<Squin>>,
-    stage: &str,
-    function: &str,
-) -> Result<Vec<u8>, PpvmError> {
+pub fn bytecode(pipeline: &Program, stage: &str, function: &str) -> Result<Vec<u8>, PpvmError> {
     let text = emit(pipeline, stage, function)?;
     ppvm_vihaco::bytecode::compile_to_bytes(&text)
         .map_err(|error| PpvmError::Bytecode(format!("{error:#}")))

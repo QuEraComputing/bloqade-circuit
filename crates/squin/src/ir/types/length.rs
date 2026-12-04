@@ -1,10 +1,11 @@
 use std::fmt;
 
-/// Hold the number of elements of a register or of a `MeasurementResults` value.
+/// Hold the length of one axis of a tensor.
 ///
 /// `Known(3)` prints as `3`. `Any` prints as `?` and stands for a length that
 /// the program fixes at run time.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Length {
     /// The length is `n` in every execution.
     Known(u64),

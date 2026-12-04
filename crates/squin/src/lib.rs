@@ -4,6 +4,10 @@
 //! consumes its input wires and returns their next values. A `Register` holds
 //! an array of qubits, and `borrow` lends one of them to a wire.
 //!
+//! Every body is a dataflow graph. A kernel is one graph, and `if`, `for`
+//! and `while` each own graphs. A measurement returns its wire and a
+//! `MeasurementResult`, and code reads each outcome by that result value.
+//!
 //! `ir` defines and queries programs, and it imports no other module.
 //! `verify`, `rewrite` and `analysis` import only `ir`. `emit` reads the facts
 //! of `analysis` and writes other formats. Each module owns the statement traits
@@ -16,7 +20,7 @@ pub mod ir;
 pub mod rewrite;
 pub mod verify;
 
-pub use ir::Squin;
 pub use ir::traits::{Pairs, Threads};
-pub use ir::types::{ArithType, ArithValue, Length, Scalar, SquinType};
+pub use ir::types::{ArithType, ArithValue, Element, Length, Scalar, Shape, SquinType, TensorType};
+pub use ir::{Language, Program, Squin, SquinStage};
 pub use verify::{Rule, Violation, verify};

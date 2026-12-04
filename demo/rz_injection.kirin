@@ -1,0 +1,31 @@
+// Inject rz(theta) on a data qubit with a repeat-until-success loop.
+// Angles are in turns: theta = 0.25 is a quarter turn.
+stage @kernel fn @main() -> Int;
+
+specialize @kernel fn @main() -> Int digraph ^main() {
+  %zero = constant 0 -> Int;
+  %theta = constant 0.25 -> Float;
+  %data0 = alloc;
+  %data1 = h %data0;
+  // Each try: prepare rz(angle)|+> on an ancilla, entangle, measure.
+  // A 0 applied rz(angle) and ends the loop. A 1 applied rz(-angle),
+  // so the next try uses twice the angle.
+  %data2, %angle_out = while (%data1, %theta) do digraph ^attempt(%data: Wire, %angle: Float) {
+    %anc0 = alloc;
+    %a1 = h %anc0;
+    %a2 = rz(%angle) %a1;
+    %data3, %a3 = cx %data, %a2;
+    %a4, %outcome = measure %a3;
+    free %a4;
+    %done = is_zero %outcome;
+    %two = constant 2.0 -> Float;
+    %next_angle = mul %angle, %two -> Float;
+    yield %done, %data3, %next_angle;
+  } -> Wire, Float;
+  // rz(theta)|+> is |+i>, and s_dag then h maps |+i> to |0>.
+  %data4 = s_dag %data2;
+  %data5 = h %data4;
+  %data6, %result = measure %data5;
+  free %data6;
+  yield %zero;
+}

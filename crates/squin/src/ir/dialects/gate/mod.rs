@@ -1,12 +1,16 @@
-//! Define the gate dialect, with one statement for each unitary gate.
+//! Define the gate dialect: one struct for each family of unitary gates.
 //!
-//! The gates of one family have the same fields. A macro writes the struct of
-//! each gate of a family. Angles are in turns, so an angle of 0.5 is a
-//! rotation by pi.
+//! A family is a set of gates with the same operands, such as `x`, `y` and
+//! `z`. The first field of a struct names the gate of its family, and the
+//! format starts with that name, so `%b = x %a` parses as a `Pauli` with the
+//! name `x`. Angles are in turns, so an angle of 0.5 is a rotation by pi.
 
 // The builders that `derive(Dialect)` generates write `field: field`, and clippy
 // reports that code at the fields of this file.
 #![allow(clippy::redundant_field_names)]
+
+mod multi;
+mod names;
 
 use kirin::prelude::*;
 use kirin_interpreter::Interpretable;
@@ -16,57 +20,60 @@ use crate::ir::macros::delegate;
 use crate::ir::traits::{Pairs, Threads};
 use crate::ir::types::SquinType;
 
-mod families;
+pub use multi::{Ccz, Controlled, Swap};
+pub use names::{ControlledName, PauliName, RootName, RotationName};
 
-use families::{controlled_gates, rotation_gates, single_qubit_gates};
-
-single_qubit_gates! {
-    /// Apply the Pauli X gate.
-    X = "$x {wire}";
-    /// Apply the Pauli Y gate.
-    Y = "$y {wire}";
-    /// Apply the Pauli Z gate.
-    Z = "$z {wire}";
-    /// Apply the Hadamard gate.
-    H = "$h {wire}";
-    /// Apply the S gate, which is a quarter turn about Z.
-    S = "$s {wire}";
-    /// Apply the inverse of the S gate.
-    SDag = "$s_dag {wire}";
-    /// Apply the T gate, which is an eighth of a turn about Z.
-    T = "$t {wire}";
-    /// Apply the inverse of the T gate.
-    TDag = "$t_dag {wire}";
-    /// Apply the square root of the Pauli X gate.
-    SqrtX = "$sqrt_x {wire}";
-    /// Apply the inverse of the square root of the Pauli X gate.
-    SqrtXDag = "$sqrt_x_dag {wire}";
-    /// Apply the square root of the Pauli Y gate.
-    SqrtY = "$sqrt_y {wire}";
-    /// Apply the inverse of the square root of the Pauli Y gate.
-    SqrtYDag = "$sqrt_y_dag {wire}";
+/// Apply the Pauli gate `name` to one qubit.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[kirin(pure, builders, type = SquinType)]
+#[chumsky(format = "{name} {wire}")]
+pub struct Pauli {
+    pub name: PauliName,
+    pub wire: SSAValue,
+    #[kirin(type = SquinType::Wire)]
+    pub wire_out: ResultValue,
 }
 
-rotation_gates! {
-    /// Rotate one qubit by `angle` about the X axis.
-    Rx = "$rx({angle}) {wire}";
-    /// Rotate one qubit by `angle` about the Y axis.
-    Ry = "$ry({angle}) {wire}";
-    /// Rotate one qubit by `angle` about the Z axis.
-    Rz = "$rz({angle}) {wire}";
+/// Apply the Hadamard gate to one qubit.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[kirin(pure, builders, type = SquinType)]
+#[chumsky(format = "$h {wire}")]
+pub struct H {
+    pub wire: SSAValue,
+    #[kirin(type = SquinType::Wire)]
+    pub wire_out: ResultValue,
 }
 
-controlled_gates! {
-    /// Apply the Pauli X gate to `target` if `control` is in the one state.
-    CX = "$cx {control}, {target}";
-    /// Apply the Pauli Y gate to `target` if `control` is in the one state.
-    CY = "$cy {control}, {target}";
-    /// Apply the Pauli Z gate to `target` if `control` is in the one state.
-    CZ = "$cz {control}, {target}";
+/// Apply the root of a Pauli gate `name`, such as `s` or `t_dag`, to one qubit.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[kirin(pure, builders, type = SquinType)]
+#[chumsky(format = "{name} {wire}")]
+pub struct Root {
+    pub name: RootName,
+    pub wire: SSAValue,
+    #[kirin(type = SquinType::Wire)]
+    pub wire_out: ResultValue,
+}
+
+/// Rotate one qubit by `angle` about the axis of `name`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[kirin(pure, builders, type = SquinType)]
+#[chumsky(format = "{name}({angle}) {wire}")]
+pub struct Rotation {
+    pub name: RotationName,
+    pub angle: SSAValue,
+    pub wire: SSAValue,
+    #[kirin(type = SquinType::Wire)]
+    pub wire_out: ResultValue,
 }
 
 /// Apply the general rotation of one qubit with three angles.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
 #[chumsky(format = "$u3({theta}, {phi}, {lam}) {wire}")]
 pub struct U3 {
@@ -78,58 +85,64 @@ pub struct U3 {
     pub wire_out: ResultValue,
 }
 
-impl Threads for U3 {
-    fn threads(&self) -> Pairs {
-        smallvec![(self.wire, self.wire_out)]
-    }
+/// Apply an X rotation about an axis in the XY plane, then a Z rotation.
+///
+/// The gate equals `rz(-a)`, then `rx(x)`, then `rz(a + z)`, with `x` the
+/// `x_exponent`, `z` the `z_exponent` and `a` the `axis_phase_exponent`.
+/// All three angles are in turns, as in the Python squin statement `PhasedXZ`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[kirin(pure, builders, type = SquinType)]
+#[chumsky(format = "$phased_xz({x_exponent}, {z_exponent}, {axis_phase_exponent}) {wire}")]
+pub struct PhasedXZ {
+    pub x_exponent: SSAValue,
+    pub z_exponent: SSAValue,
+    pub axis_phase_exponent: SSAValue,
+    pub wire: SSAValue,
+    #[kirin(type = SquinType::Wire)]
+    pub wire_out: ResultValue,
 }
+
+/// Pair the one wire of each one-qubit gate with its output.
+macro_rules! one_qubit {
+    ($($gate:ty),+) => {$(
+        impl Threads for $gate {
+            fn threads(&self) -> Pairs {
+                smallvec![(self.wire, self.wire_out)]
+            }
+        }
+    )+};
+}
+
+one_qubit!(Pauli, H, Root, Rotation, U3, PhasedXZ);
 
 /// Hold one statement of the gate dialect.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint, Interpretable)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[wraps]
 #[kirin(pure, builders, type = SquinType)]
 pub enum Gate {
-    X(X),
-    Y(Y),
-    Z(Z),
+    Pauli(Pauli),
     H(H),
-    S(S),
-    SDag(SDag),
-    T(T),
-    TDag(TDag),
-    SqrtX(SqrtX),
-    SqrtXDag(SqrtXDag),
-    SqrtY(SqrtY),
-    SqrtYDag(SqrtYDag),
-    Rx(Rx),
-    Ry(Ry),
-    Rz(Rz),
+    Root(Root),
+    Rotation(Rotation),
+    Controlled(Controlled),
+    Swap(Swap),
+    Ccz(Ccz),
     U3(U3),
-    CX(CX),
-    CY(CY),
-    CZ(CZ),
+    PhasedXZ(PhasedXZ),
 }
 
 delegate!(Gate {
-    X,
-    Y,
-    Z,
+    Pauli,
     H,
-    S,
-    SDag,
-    T,
-    TDag,
-    SqrtX,
-    SqrtXDag,
-    SqrtY,
-    SqrtYDag,
-    Rx,
-    Ry,
-    Rz,
+    Root,
+    Rotation,
+    Controlled,
+    Swap,
+    Ccz,
     U3,
-    CX,
-    CY,
-    CZ,
+    PhasedXZ,
 });
 
 /// Call the macro `$callback` with every gate and the names of its angle fields.
@@ -139,10 +152,11 @@ delegate!(Gate {
 macro_rules! for_each_gate {
     ($callback:ident) => {
         $callback! {
-            X; Y; Z; H; S; SDag; T; TDag; SqrtX; SqrtXDag; SqrtY; SqrtYDag;
-            Rx(angle); Ry(angle); Rz(angle);
+            Pauli; H; Root;
+            Rotation(angle);
+            Controlled; Swap; Ccz;
             U3(theta, phi, lam);
-            CX; CY; CZ;
+            PhasedXZ(x_exponent, z_exponent, axis_phase_exponent);
         }
     };
 }

@@ -9,14 +9,11 @@ mod common;
 const HALF_TURN: &str = "
     %half = constant 0.5 -> Float;
     %a0 = alloc;
-    %a1, %m = circuit %a0, %half digraph ^g(%q: Wire) capture(%t: Float) {
-      %q1 = rx(%t) %q;
-      %q2, %r = measure %q1;
-      yield %q2, %r;
-    } -> Wire, MeasurementResult;
-    free %a1;
+    %a1 = rx(%half) %a0;
+    %a2, %m = measure %a1;
+    free %a2;
     %n = constant 0 -> Int;
-    ret %n;";
+    yield %n;";
 
 #[test]
 fn an_angle_becomes_radians_before_its_rotation() {
@@ -31,7 +28,7 @@ fn an_angle_becomes_radians_before_its_rotation() {
 mod bytecode {
     use kirin::prelude::*;
     use ppvm_vihaco::measurements::MeasurementOutcome;
-    use squin::Squin;
+    use squin::Program;
 
     use super::common;
 
@@ -47,7 +44,7 @@ mod bytecode {
     /// outcome reads 0, and the data qubit reads 0.
     #[test]
     fn an_injected_rotation_leaves_the_expected_state() {
-        let mut pipeline: Pipeline<StageInfo<Squin>> = Pipeline::new();
+        let mut pipeline = Program::new();
         pipeline
             .parse(include_str!("../examples/rz_injection.kirin"))
             .unwrap();

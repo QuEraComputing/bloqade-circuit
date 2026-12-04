@@ -6,8 +6,9 @@ mod common;
 
 use common::Applied;
 use kirin::prelude::*;
+use squin::SquinStage;
 use squin::rewrite::passes::fold_phases;
-use squin::{Squin, verify};
+use squin::{Program, verify};
 
 /// Hold one complex number as its real part and its imaginary part.
 #[derive(Clone, Copy, Debug)]
@@ -40,7 +41,7 @@ const ONE: Complex = Complex(1.0, 0.0);
 
 /// Simulate the state vector of the qubits of a kernel.
 ///
-/// MeasurementResult `k` of an index of `state` is the value of qubit `k`.
+/// Bit `k` of an index of `state` is the value of qubit `k`.
 struct Simulator {
     state: Vec<Complex>,
 }
@@ -118,7 +119,7 @@ fn same_up_to_phase(left: &[Complex], right: &[Complex]) -> bool {
     })
 }
 
-fn state(pipeline: &Pipeline<StageInfo<Squin>>) -> Vec<Complex> {
+fn state(pipeline: &Program) -> Vec<Complex> {
     let gates = common::applied(pipeline);
     let qubits = gates
         .iter()
@@ -139,26 +140,21 @@ fn state(pipeline: &Pipeline<StageInfo<Squin>>) -> Vec<Complex> {
 fn program(body: &str) -> String {
     format!(
         "stage @kernel fn @main() -> Int;
-specialize @kernel fn @main() -> Int cfg {{
-  ^entry() {{
-    %x = constant 0.1 -> Float;
-    %y = constant 0.35 -> Float;
-    %qa = alloc;
-    %qb = alloc;
-    %qc = alloc;
-    %a0, %b0, %c0 = circuit %qa, %qb, %qc digraph ^g0(%qa: Wire, %qb: Wire, %qc: Wire) {{
-      %a0 = h %qa;
-      %b0 = h %qb;
-      %c0 = h %qc;
-      yield %a0, %b0, %c0;
-    }} -> Wire, Wire, Wire;
+specialize @kernel fn @main() -> Int digraph ^main() {{
+  %x = constant 0.1 -> Float;
+  %y = constant 0.35 -> Float;
+  %qa = alloc;
+  %qb = alloc;
+  %qc = alloc;
+  %a0 = h %qa;
+  %b0 = h %qb;
+  %c0 = h %qc;
 {body}
-    free %a;
-    free %b;
-    free %c;
-    %n = constant 0 -> Int;
-    ret %n;
-  }}
+  free %a;
+  free %b;
+  free %c;
+  %n = constant 0 -> Int;
+  yield %n;
 }}
 "
     )
@@ -174,7 +170,7 @@ fn fold(body: &str) -> (usize, String) {
     let before = state(&pipeline);
     let stage = pipeline.stage_by_name("kernel").unwrap();
     let removed = fold_phases(&mut pipeline, stage).expect("the pass succeeds");
-    assert!(verify(pipeline.stage(stage).unwrap()).is_ok());
+    assert!(verify(pipeline.stage(stage).and_then(SquinStage::squin).unwrap()).is_ok());
     let folded = pipeline.sprint();
     let after = state(&pipeline);
     assert!(same_up_to_phase(&before, &after), "{folded}");
@@ -189,15 +185,12 @@ fn count(text: &str, name: &str) -> usize {
 #[test]
 fn two_t_gates_across_a_cx_pair_merge_into_one_s_gate() {
     let (removed, text) = fold(
-        "%b, %a, %c = circuit %b0, %a0, %c0 digraph ^g1(%b0: Wire, %a0: Wire, %c0: Wire) {
-          %b1 = t %b0;
+        "%b1 = t %b0;
           %a1, %b2 = cx %a0, %b1;
           %a2, %b3 = cx %a1, %b2;
           %b = t %b3;
           %a = x %a2;
-          %c = x %c0;
-          yield %b, %a, %c;
-        } -> Wire, Wire, Wire;",
+          %c = x %c0;",
     );
     assert_eq!(removed, 1);
     assert_eq!((count(&text, "t"), count(&text, "s")), (0, 1), "{text}");
@@ -206,14 +199,11 @@ fn two_t_gates_across_a_cx_pair_merge_into_one_s_gate() {
 #[test]
 fn a_t_gate_on_the_negated_parity_cancels_a_t_gate() {
     let (removed, text) = fold(
-        "%a, %b, %c = circuit %a0, %b0, %c0 digraph ^g2(%a0: Wire, %b0: Wire, %c0: Wire) {
-          %a1 = t %a0;
+        "%a1 = t %a0;
           %a2 = x %a1;
           %a = t %a2;
           %b = x %b0;
-          %c = x %c0;
-          yield %a, %b, %c;
-        } -> Wire, Wire, Wire;",
+          %c = x %c0;",
     );
     assert_eq!(removed, 2);
     assert_eq!(count(&text, "t"), 0, "{text}");
@@ -222,8 +212,7 @@ fn a_t_gate_on_the_negated_parity_cancels_a_t_gate() {
 #[test]
 fn t_gates_on_the_parity_of_two_qubits_merge() {
     let (removed, text) = fold(
-        "%a, %b, %c = circuit %a0, %b0, %c0 digraph ^g3(%a0: Wire, %b0: Wire, %c0: Wire) {
-          %a1, %b1 = cx %a0, %b0;
+        "%a1, %b1 = cx %a0, %b0;
           %b2 = t %b1;
           %b3, %c1 = cx %b2, %c0;
           %c2, %b4 = cx %c1, %b3;
@@ -231,9 +220,7 @@ fn t_gates_on_the_parity_of_two_qubits_merge() {
           %c4 = t %c3;
           %a = x %a1;
           %b = x %b5;
-          %c = x %c4;
-          yield %a, %b, %c;
-        } -> Wire, Wire, Wire;",
+          %c = x %c4;",
     );
     assert_eq!(removed, 1);
     assert_eq!((count(&text, "t"), count(&text, "s")), (0, 1), "{text}");
@@ -242,14 +229,11 @@ fn t_gates_on_the_parity_of_two_qubits_merge() {
 #[test]
 fn a_hadamard_between_two_t_gates_keeps_both() {
     let (removed, text) = fold(
-        "%a, %b, %c = circuit %a0, %b0, %c0 digraph ^g4(%a0: Wire, %b0: Wire, %c0: Wire) {
-          %a1 = t %a0;
+        "%a1 = t %a0;
           %a2 = h %a1;
           %a = t %a2;
           %b = x %b0;
-          %c = x %c0;
-          yield %a, %b, %c;
-        } -> Wire, Wire, Wire;",
+          %c = x %c0;",
     );
     assert_eq!(removed, 0);
     assert_eq!(count(&text, "t"), 2, "{text}");
@@ -258,15 +242,12 @@ fn a_hadamard_between_two_t_gates_keeps_both() {
 #[test]
 fn rotations_on_one_parity_merge_into_one_rotation_with_the_signed_sum() {
     let (removed, text) = fold(
-        "%a, %b, %c = circuit %a0, %b0, %c0, %x, %y digraph ^g5(%a0: Wire, %b0: Wire, %c0: Wire) capture(%x: Float, %y: Float) {
-          %a1 = rz(%x) %a0;
+        "%a1 = rz(%x) %a0;
           %a2, %b1 = cx %a1, %b0;
           %a3 = x %a2;
           %a = rz(%y) %a3;
           %b = x %b1;
-          %c = x %c0;
-          yield %a, %b, %c;
-        } -> Wire, Wire, Wire;",
+          %c = x %c0;",
     );
     assert_eq!(removed, 1);
     assert_eq!(count(&text, "rz"), 1, "{text}");
@@ -276,14 +257,12 @@ fn rotations_on_one_parity_merge_into_one_rotation_with_the_signed_sum() {
 #[test]
 fn a_measurement_ends_the_groups() {
     let (removed, _) = fold(
-        "%bit, %a, %b, %c = circuit %a0, %b0, %c0 digraph ^g6(%a0: Wire, %b0: Wire, %c0: Wire) {
-          %a1 = t %a0;
+        "          %a1 = t %a0;
           %a2, %bit = measure %a1;
           %a = t %a2;
           %b = x %b0;
           %c = x %c0;
-          yield %bit, %a, %b, %c;
-        } -> MeasurementResult, Wire, Wire, Wire;",
+",
     );
     assert_eq!(removed, 0);
 }
@@ -301,7 +280,7 @@ impl Random {
     }
 }
 
-/// Return a `circuit` region of random gates on the three wires.
+/// Return 40 random gates on the three wires and one `x` gate on each wire at the end.
 fn random_body(seed: u64) -> String {
     let mut random = Random(seed);
     let mut wires = ["%a0".to_string(), "%b0".to_string(), "%c0".to_string()];
@@ -333,13 +312,7 @@ fn random_body(seed: u64) -> String {
         let last = ["%a", "%b", "%c"][qubit];
         lines.push(format!("{last} = x {wire};"));
     }
-    let gates = lines.join("\n      ");
-    format!(
-        "%a, %b, %c = circuit %a0, %b0, %c0, %x digraph ^random(%a0: Wire, %b0: Wire, %c0: Wire) capture(%x: Float) {{
-      {gates}
-      yield %a, %b, %c;
-    }} -> Wire, Wire, Wire;"
-    )
+    lines.join("\n  ")
 }
 
 #[test]

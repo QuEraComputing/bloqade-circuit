@@ -1,16 +1,18 @@
-//! Check that the Stim emitter writes every kernel that the verifier accepts.
+//! Check that the ppvm emitter writes every kernel that the verifier accepts.
 //!
 //! The kernels are straight-line code with constant indices, so the address
 //! analysis knows each qubit, and each failure of the emitter is a bug.
 //!
 //! The test builds many small kernels from a fixed sequence of random numbers.
-//! Some kernels break a rule on purpose. For example, one releases a wire into
-//! the slot of another qubit, and one borrows the same element twice.
+//! Some kernels break a rule on purpose. The verifier rejects a kernel that
+//! uses a spent wire again or frees a register with an open borrow. The
+//! verifier accepts a kernel that releases a wire into the slot of another
+//! qubit or borrows the same element twice, so the emitter must write it.
 
 mod common;
 
 use common::Rejected;
-use squin::emit::stim;
+use squin::emit::ppvm;
 
 /// Give the same sequence of numbers for the same seed.
 struct Random(u64);
@@ -143,10 +145,10 @@ impl Builder {
             self.lines.push(format!("free {wire};"));
         }
         self.lines.push(format!("free_register {};", self.register));
-        self.lines.push("ret %n;".to_string());
+        self.lines.push("yield %n;".to_string());
         format!(
             "stage @kernel fn @main() -> Int;\n\
-             specialize @kernel fn @main() -> Int cfg {{\n  ^entry() {{\n{}\n  }}\n}}\n",
+             specialize @kernel fn @main() -> Int digraph ^main() {{\n{}\n}}\n",
             self.lines.join("\n")
         )
     }
@@ -154,8 +156,8 @@ impl Builder {
 
 fn register_type(lent: usize) -> String {
     match lent {
-        0 => format!("Register[{SIZE}]"),
-        lent => format!("Register[{SIZE}; lent={lent}]"),
+        0 => format!("Tensor[Wire; {SIZE}]"),
+        lent => format!("Tensor[Wire; {SIZE}; lent={lent}]"),
     }
 }
 
@@ -183,7 +185,7 @@ fn the_emitter_writes_every_kernel_that_the_verifier_accepts() {
         let text = kernel(seed);
         match common::check(&text) {
             Ok(pipeline) => {
-                let result = stim::emit(&pipeline, "kernel", "main");
+                let result = ppvm::emit(&pipeline, "kernel", "main");
                 assert!(result.is_ok(), "seed {seed}: {result:?}\n{text}");
                 accepted += 1;
             }

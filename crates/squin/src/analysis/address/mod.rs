@@ -7,7 +7,7 @@
 //! arithmetic on them stay known, so a computed index such as `add %i, %one`
 //! still selects one element.
 //!
-//! An emitter for a target with fixed qubit numbers, such as Stim, reads the
+//! An emitter for a target with fixed qubit numbers, such as ppvm, reads the
 //! facts. A wire whose fact is `Top` has no fixed qubit, for example after a
 //! `borrow` at a loop index.
 
@@ -20,29 +20,29 @@ use kirin_arith::interpreter::DivisionByZero;
 use kirin_bitwise::interpreter::ShiftOverflow;
 use kirin_interpreter::InterpreterError;
 use kirin_interpreter::engine::{
-    AbstractBlockFrame, AbstractCallFrame, AbstractDiGraphFrame, AnalysisResults, Analyzed, Frame,
+    AbstractBlockFrame, AbstractCallFrame, AbstractDiGraphFrame, AnalysisResults, Frame,
     LinkTarget, SparseForwardInterpreter,
 };
-use kirin_scf::{AbstractScfForFrame, AbstractScfIfFrame};
 
-use crate::analysis::{ConditionalFrame, RepeatFrame};
-use crate::ir::Squin;
+use crate::analysis::{BranchFrame, CountedFrame, TensorUpdateFrame, WhileFrame};
+use crate::ir::{Program, SquinStage};
 pub use value::{Address, QubitId};
 
 /// Hold the frames that the engine stacks while it walks a squin function.
 ///
-/// Squin uses `kirin-scf`, whose `if` and `for` push their own frames, and
-/// the squin `conditional` and `repeat` push a `ConditionalFrame` and a
-/// `RepeatFrame`.
+/// Every body is a graph. The engine enters the kernel graph through a call,
+/// and the squin `if`, `for` and `while` push a `BranchFrame`, a
+/// `CountedFrame` and a `WhileFrame`, which run graph frames.
 #[derive(Frame)]
 pub enum AddressFrame<V, E> {
+    // Kirin's engine needs a block frame variant, although every squin body is a graph.
     Block(AbstractBlockFrame<V, E>),
     Call(AbstractCallFrame<V, E>),
     DiGraph(AbstractDiGraphFrame<V, E>),
-    ScfIf(AbstractScfIfFrame<V, E>),
-    ScfFor(AbstractScfForFrame<V, E>),
-    Conditional(ConditionalFrame<V, E>),
-    Repeat(RepeatFrame<V, E>),
+    Branch(BranchFrame<V, E>),
+    Counted(CountedFrame<V, E>),
+    While(WhileFrame<V, E>),
+    TensorUpdate(TensorUpdateFrame<V, E>),
 }
 
 /// Tell why the address analysis stopped.
@@ -67,7 +67,7 @@ impl From<std::convert::Infallible> for AddressError {
 
 type Engine<'ir> = SparseForwardInterpreter<
     'ir,
-    StageInfo<Squin>,
+    SquinStage,
     Address,
     AddressError,
     kirin_interpreter::SameStageLinker,
@@ -77,7 +77,9 @@ type Engine<'ir> = SparseForwardInterpreter<
 
 /// Hold the converged facts of one analyzed function.
 pub struct Addresses<'ir> {
-    analyzed: Analyzed<Engine<'ir>>,
+    analyzed:
+        AnalysisResults<LinkTarget, SSAValue, Address, kirin_interpreter::dialect::ForwardEval>,
+    program: std::marker::PhantomData<&'ir Program>,
     function: LinkTarget,
     definition: Statement,
 }
@@ -103,7 +105,7 @@ impl Addresses<'_> {
 /// Each argument of the function gets the fact `Top`, so a fact that holds
 /// holds for every call.
 pub fn analyze<'ir>(
-    pipeline: &'ir Pipeline<StageInfo<Squin>>,
+    pipeline: &'ir Program,
     stage: &str,
     function: &str,
 ) -> Result<Addresses<'ir>, AddressError> {
@@ -119,6 +121,7 @@ pub fn analyze<'ir>(
         .ok_or_else(|| InterpreterError::MissingFunctionName(function.into()))?;
     Ok(Addresses {
         analyzed,
+        program: std::marker::PhantomData,
         function,
         definition,
     })
@@ -126,7 +129,7 @@ pub fn analyze<'ir>(
 
 /// Return the number of parameters and the definition of the function `function` in `stage`.
 fn signature(
-    pipeline: &Pipeline<StageInfo<Squin>>,
+    pipeline: &Program,
     stage: CompileStage,
     function: &str,
 ) -> Result<(usize, Statement), AddressError> {
@@ -134,14 +137,28 @@ fn signature(
     let staged = pipeline
         .resolve_staged_function(function, stage)
         .ok_or_else(missing)?;
-    let program = pipeline.stage(stage).ok_or_else(missing)?;
-    let info = program
-        .staged_function_arena()
-        .get(staged)
-        .ok_or_else(missing)?;
-    let [definition] = info.specializations() else {
-        let (function, count) = (function.to_string(), info.specializations().len());
-        return Err(AddressError::Specializations { function, count });
+    let found = match pipeline.stage(stage).ok_or_else(missing)? {
+        SquinStage::Kernel(program) => definition(program, staged),
     };
-    Ok((info.signature().params().len(), *definition.definition()))
+    let (arity, definitions) = found.ok_or_else(missing)?;
+    let [definition] = definitions[..] else {
+        let count = definitions.len();
+        return Err(AddressError::Specializations {
+            function: function.to_string(),
+            count,
+        });
+    };
+    Ok((arity, definition))
+}
+
+/// Return the number of parameters and the definitions of the specializations of `staged`.
+fn definition<L: Dialect>(
+    program: &StageInfo<L>,
+    staged: StagedFunction,
+) -> Option<(usize, Vec<Statement>)> {
+    let info = program.staged_function_arena().get(staged)?;
+    let definitions = crate::ir::query::live(info)
+        .into_iter()
+        .map(|specialization| *specialization.definition());
+    Some((info.signature().params().len(), definitions.collect()))
 }

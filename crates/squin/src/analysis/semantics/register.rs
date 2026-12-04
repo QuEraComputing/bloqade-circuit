@@ -96,8 +96,9 @@ where
 
 /// Lend the element at the index, and leave the register value unchanged.
 ///
-/// The verifier proves that the matching `release` returns the same qubit to
-/// the same element, so the register holds the same qubits after the pair.
+/// The rule assumes that the matching `release` returns the same qubit to the
+/// same element, so the register holds the same qubits after the pair. The
+/// verifier does not check this assumption.
 impl<I> Interpretable<I, ForwardEval> for Borrow
 where
     I: SparseForwardInterp,

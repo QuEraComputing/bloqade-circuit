@@ -1,43 +1,42 @@
-//! Write squin's `circuit`, `conditional` and `repeat` statements.
+//! Write the kernel and the control flow statements.
 
 use kirin::prelude::*;
 use kirin_interpreter::dialect::Interpretable;
 
 use crate::emit::ppvm::{EmitPpvm, PpvmEmitter, PpvmError};
-use crate::ir::dialects::circuit::Circuit;
-use crate::ir::dialects::conditional::Conditional;
-use crate::ir::dialects::repeat::Repeat;
+use crate::ir::dialects::control::{For, If, While};
+use crate::ir::dialects::kernel::Kernel;
 
-/// Run the rules of the graph nodes in dependency order.
-///
-/// Each port shares the slots of its input, and each result shares the slots
-/// of the value that the graph yields at its position.
-impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Circuit {
-    fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let ports = self.body.expect_info(emitter.program).ports().to_vec();
-        for (port, input) in ports.into_iter().zip(&self.inputs) {
-            emitter.alias(port.into(), *input)?;
-        }
-        emitter.graph(self.body)?;
-        let yields = self.body.expect_info(emitter.program).yields().to_vec();
-        for (result, value) in self.results.iter().zip(yields) {
-            emitter.alias((*result).into(), value)?;
-        }
+/// Write nothing, because the emitter starts at the kernel graph.
+impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Kernel {
+    fn interpret(&self, _emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         Ok(())
     }
 }
 
-impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Conditional {
+impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for If {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         let arms = [self.then_body, self.else_body];
-        let results: Vec<SSAValue> = self.results.iter().map(|r| (*r).into()).collect();
-        emitter.branch(self.condition, arms, &self.inputs, &results)
+        emitter.branch(self.condition, arms, &self.inputs, &values(&self.results))
     }
 }
 
-impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Repeat {
+/// Write the graph once, with a test of the index at its head and a branch back at its end.
+impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for For {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let results: Vec<SSAValue> = self.results.iter().map(|r| (*r).into()).collect();
-        emitter.repeat_loop(self.body, &self.inputs, &results)
+        let bounds = [self.start, self.end, self.step];
+        emitter.counted(bounds, self.body, &self.inputs, &values(&self.results))
     }
 }
+
+impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for While {
+    fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
+        emitter.while_loop(self.body, &self.inputs, &values(&self.results))
+    }
+}
+
+fn values(results: &[ResultValue]) -> Vec<SSAValue> {
+    results.iter().map(|result| (*result).into()).collect()
+}
+
+crate::emit::inline_first!(PpvmEmitter, EmitPpvm, PpvmError);

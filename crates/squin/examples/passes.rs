@@ -5,22 +5,25 @@ use squin::ir::query;
 use squin::rewrite::passes::cancel_gates;
 use std::error::Error;
 
-use squin::{Squin, verify};
+use squin::verify;
+use squin::{Program, SquinStage};
 
 fn main() -> Result<(), Box<dyn Error>> {
     // Squin supplies the language that this Kirin stage stores.
-    let mut pipeline: Pipeline<StageInfo<Squin>> = Pipeline::new();
+    let mut pipeline = Program::new();
     pipeline.parse(include_str!("bell.kirin"))?;
     let stage = pipeline.stage_by_name("kernel").expect("The stage exists.");
-    let program = pipeline.stage(stage).expect("The stage has a program.");
+    let program = pipeline
+        .stage(stage)
+        .and_then(SquinStage::squin)
+        .expect("The stage has a program.");
     verify(program).map_err(|violations| format!("{violations:?}"))?;
 
     for function in query::functions(program) {
-        for root in query::body_blocks(program, function) {
-            for block in query::nested_blocks(program, root) {
-                let statements = block.statements(program).count();
-                println!("The block has {statements} statements before its terminator.");
-            }
+        let root = query::kernel_graph(program, function).expect("Every function is a kernel.");
+        for graph in query::nested_graphs(program, root) {
+            let nodes = graph.expect_info(program).nodes().count();
+            println!("The graph has {nodes} nodes.");
         }
     }
 
@@ -29,7 +32,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     assert_eq!(pairs, 1);
 
     // A pass changes the program, so the caller verifies the resulting stage again.
-    let program = pipeline.stage(stage).expect("The pass returned the stage.");
+    let program = pipeline
+        .stage(stage)
+        .and_then(SquinStage::squin)
+        .expect("The pass returned the stage.");
     verify(program).map_err(|violations| format!("{violations:?}"))?;
     println!("The number of removed inverse gate pairs is {pairs}.");
     println!("After cancellation:\n{}", pipeline.sprint());

@@ -5,8 +5,6 @@
 use kirin::prelude::*;
 use kirin_interpreter::dialect::Interpretable;
 
-use super::unsupported;
-use crate::analysis::address::Address;
 use crate::emit::ppvm::{EmitPpvm, PpvmEmitter, PpvmError};
 use crate::ir::dialects::measurement::*;
 
@@ -35,37 +33,3 @@ macro_rules! outcome_tests {
 }
 
 outcome_tests!(IsZero => 0, IsOne => 1, IsLost => 2);
-
-/// Let the packed list use the slots of its results in order.
-impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for PackResults {
-    fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let slots = self.results.iter().map(|result| emitter.slots_of(*result));
-        let slots = slots.collect::<Result<Vec<_>, _>>()?.concat();
-        emitter.set(self.packed.into(), slots)
-    }
-}
-
-/// Let the result use the slot at the index, which the address analysis must know.
-impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for GetResult {
-    fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let Address::Int(index) = emitter.addresses.of(self.index) else {
-            return Err(unsupported(
-                "`get_result` at an index that the analysis does not know",
-            ));
-        };
-        let slots = emitter.slots_of(self.results)?;
-        let slot = usize::try_from(index)
-            .ok()
-            .and_then(|index| slots.get(index).copied());
-        let slot = slot.ok_or_else(|| unsupported("`get_result` past the end"))?;
-        emitter.set(self.result.into(), vec![slot])
-    }
-}
-
-impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for ResultsLength {
-    fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let count = emitter.slots_of(self.results)?.len();
-        emitter.line(format!("cpu::cpu.const i64, {count}"));
-        emitter.result(self.length.into())
-    }
-}

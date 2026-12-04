@@ -1,11 +1,12 @@
 //! Check the qubit that the address analysis finds for each wire.
 
 use kirin::prelude::*;
-use squin::Squin;
+use squin::Program;
+use squin::SquinStage;
 use squin::analysis::address::{self, Address, Addresses, QubitId};
 
-/// Parse a kernel `@main` with `parameters` and `body`, which must return `%n`.
-fn program(parameters: &str, body: &str) -> Pipeline<StageInfo<Squin>> {
+/// Parse a kernel `@main` with `parameters` and the graph nodes `body`, which must yield `%n`.
+fn program(parameters: &str, body: &str) -> Program {
     let types: Vec<&str> = parameters
         .split(',')
         .filter_map(|parameter| parameter.split(':').nth(1))
@@ -14,27 +15,27 @@ fn program(parameters: &str, body: &str) -> Pipeline<StageInfo<Squin>> {
     let signature = format!("fn @main({}) -> Int", types.join(", "));
     let text = format!(
         "stage @kernel {signature};
-         specialize @kernel {signature} cfg {{
-           ^entry({parameters}) {{
-             {body}
-             ret %n;
-           }}
+         specialize @kernel {signature} digraph ^main({parameters}) {{
+           {body}
+           yield %n;
          }}"
     );
-    let mut pipeline: Pipeline<StageInfo<Squin>> = Pipeline::new();
+    let mut pipeline = Program::new();
     pipeline.parse(&text).expect("the kernel parses");
     let stage = pipeline.stage_by_name("kernel").unwrap();
-    assert!(
-        squin::verify(pipeline.stage(stage).unwrap()).is_ok(),
-        "{text}"
-    );
+    if let Err(violations) =
+        squin::verify(pipeline.stage(stage).and_then(SquinStage::squin).unwrap())
+    {
+        panic!("{violations:?}\n{text}");
+    }
     pipeline
 }
 
 /// Return the SSA value that the program text names `name`, such as `%a1`.
-fn value(pipeline: &Pipeline<StageInfo<Squin>>, name: &str) -> SSAValue {
+fn value(pipeline: &Program, name: &str) -> SSAValue {
     let stage = pipeline
         .stage(pipeline.stage_by_name("kernel").unwrap())
+        .and_then(SquinStage::squin)
         .unwrap();
     let wanted = name.trim_start_matches('%');
     let mut values = stage.ssa_arena().iter().filter_map(|item| item.as_ref());
@@ -50,11 +51,7 @@ fn value(pipeline: &Pipeline<StageInfo<Squin>>, name: &str) -> SSAValue {
 }
 
 /// Return the facts of `names`, in order.
-fn facts(
-    pipeline: &Pipeline<StageInfo<Squin>>,
-    addresses: &Addresses<'_>,
-    names: &[&str],
-) -> Vec<Address> {
+fn facts(pipeline: &Program, addresses: &Addresses<'_>, names: &[&str]) -> Vec<Address> {
     names
         .iter()
         .map(|name| addresses.of(value(pipeline, name)))
@@ -72,11 +69,8 @@ fn a_gate_keeps_the_qubit_of_each_wire() {
         "",
         "%a0 = alloc;
          %b0 = alloc;
-         %a2, %b1 = circuit %a0, %b0 digraph ^g0(%a0: Wire, %b0: Wire) {
-           %a1 = h %a0;
-           %a2, %b1 = cx %a1, %b0;
-           yield %a2, %b1;
-         } -> Wire, Wire;
+         %a1 = h %a0;
+         %a2, %b1 = cx %a1, %b0;
          free %a2;
          free %b1;
          %n = constant 0 -> Int;",
@@ -98,13 +92,10 @@ fn a_borrow_at_a_computed_index_takes_that_element() {
         "%n = constant 3 -> Int;
          %one = constant 1 -> Int;
          %last = sub %n, %one -> Int;
-         %r0 = alloc_register %n -> Register[3];
-         %r1, %s, %a0 = borrow %r0, %last -> Register[3; lent=1];
-         %a1 = circuit %a0 digraph ^g1(%a0: Wire) {
-           %a1 = x %a0;
-           yield %a1;
-         } -> Wire;
-         %r2 = release %r1, %s, %a1 -> Register[3];
+         %r0 = alloc_register %n -> Tensor[Wire; 3];
+         %r1, %s, %a0 = borrow %r0, %last -> Tensor[Wire; 3; lent=1];
+         %a1 = x %a0;
+         %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
          free_register %r2;",
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
@@ -123,9 +114,9 @@ fn a_replace_moves_a_fresh_qubit_into_the_register() {
         "",
         "%n = constant 2 -> Int;
          %one = constant 1 -> Int;
-         %r0 = alloc_register %n -> Register[2];
+         %r0 = alloc_register %n -> Tensor[Wire; 2];
          %fresh = alloc;
-         %r1, %old = replace %r0, %one, %fresh -> Register[2];
+         %r1, %old = replace %r0, %one, %fresh -> Tensor[Wire; 2];
          free %old;
          free_register %r1;",
     );
@@ -144,13 +135,10 @@ fn an_if_with_an_unknown_condition_keeps_a_qubit_that_both_arms_yield() {
     let pipeline = program(
         "%c: Bool",
         "%a0 = alloc;
-         %a1 = conditional %c (%a0) then block ^then(%t: Wire) {
-           %flipped = circuit %t digraph ^g2(%t: Wire) {
-             %flipped = x %t;
-             yield %flipped;
-           } -> Wire;
+         %a1 = if %c (%a0) then digraph ^then(%t: Wire) {
+           %flipped = x %t;
            yield %flipped;
-         } else block ^else(%e: Wire) {
+         } else digraph ^else(%e: Wire) {
            yield %e;
          } -> Wire;
          free %a1;
@@ -170,16 +158,13 @@ fn a_borrow_at_a_loop_index_has_no_fixed_qubit() {
         "%n = constant 3 -> Int;
          %zero = constant 0 -> Int;
          %one = constant 1 -> Int;
-         %r0 = alloc_register %n -> Register[3];
-         %r3 = for %zero in %zero..%n step %one iter_args(%r0) do block ^body(%k: Int, %r: Register[3]) {
-           %r1, %s, %a0 = borrow %r, %k -> Register[3; lent=1];
-           %a1 = circuit %a0 digraph ^g3(%a0: Wire) {
-             %a1 = h %a0;
-             yield %a1;
-           } -> Wire;
-           %r2 = release %r1, %s, %a1 -> Register[3];
+         %r0 = alloc_register %n -> Tensor[Wire; 3];
+         %r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
+           %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 3; lent=1];
+           %a1 = h %a0;
+           %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
            yield %r2;
-         } -> Register[3];
+         } -> Tensor[Wire; 3];
          free_register %r3;",
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
@@ -200,11 +185,11 @@ fn pack_split_and_join_keep_the_order_of_the_qubits() {
         "%a = alloc;
          %b = alloc;
          %c = alloc;
-         %r0 = pack %a, %b, %c -> Register[3];
+         %r0 = pack %a, %b, %c -> Tensor[Wire; 3];
          %one = constant 1 -> Int;
-         %front, %back = split %r0, %one -> Register[?], Register[?];
-         %r1 = join %back, %front -> Register[?];
-         %r2, %n = length %r1 -> Register[?];
+         %front, %back = split %r0, %one -> Tensor[Wire; ?], Tensor[Wire; ?];
+         %r1 = join %back, %front -> Tensor[Wire; ?];
+         %r2, %n = length %r1 -> Tensor[Wire; ?];
          free_register %r2;",
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
@@ -219,8 +204,8 @@ fn pack_split_and_join_keep_the_order_of_the_qubits() {
 fn a_register_with_a_size_argument_has_no_known_qubits() {
     let pipeline = program(
         "%size: Int",
-        "%r0 = alloc_register %size -> Register[?];
-         %r1, %n = length %r0 -> Register[?];
+        "%r0 = alloc_register %size -> Tensor[Wire; ?];
+         %r1, %n = length %r0 -> Tensor[Wire; ?];
          free_register %r1;",
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
@@ -230,13 +215,12 @@ fn a_register_with_a_size_argument_has_no_known_qubits() {
 #[test]
 fn a_function_with_two_specializations_is_an_error() {
     let text = "stage @kernel fn @main(Any) -> Int;
-        specialize @kernel fn @main(Int) -> Int cfg {
-          ^entry(%x: Int) { ret %x; }
-        }
-        specialize @kernel fn @main(Any) -> Int cfg {
-          ^entry(%x: Any) { %n = constant 0 -> Int; ret %n; }
+        specialize @kernel fn @main(Int) -> Int digraph ^main(%x: Int) { yield %x; }
+        specialize @kernel fn @main(Any) -> Int digraph ^main(%x: Any) {
+          %n = constant 0 -> Int;
+          yield %n;
         }";
-    let mut pipeline: Pipeline<StageInfo<Squin>> = Pipeline::new();
+    let mut pipeline = Program::new();
     pipeline.parse(text).expect("the program parses");
     let error = address::analyze(&pipeline, "kernel", "main")
         .err()

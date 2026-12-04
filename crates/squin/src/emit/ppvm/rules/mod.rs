@@ -7,12 +7,12 @@
 
 mod classical;
 mod control;
-mod function;
 mod gate;
 mod measurement;
+mod noise;
 mod qubit;
 mod register;
-mod scf;
+mod tensor;
 
 use super::PpvmError;
 

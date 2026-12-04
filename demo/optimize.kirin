@@ -1,0 +1,22 @@
+stage @kernel fn @main() -> Int;
+
+specialize @kernel fn @main() -> Int digraph ^main() {
+  %u = constant 0.125 -> Float;
+  %v = constant 0.25 -> Float;
+  %a0 = alloc;
+  %b0 = alloc;
+  %a1 = h %a0;
+  %a2 = h %a1;
+  %b1 = h %b0;
+  %b2 = rz(%u) %b1;
+  %b3 = rz(%v) %b2;
+  %a3 = t %a2;
+  %a4, %b4 = cx %a3, %b3;
+  %a5 = t %a4;
+  %a6, %ra = measure %a5;
+  %b5, %rb = measure %b4;
+  free %a6;
+  free %b5;
+  %n = constant 0 -> Int;
+  yield %n;
+}

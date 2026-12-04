@@ -10,17 +10,19 @@ license = "Apache-2.0 WITH LLVM-exception"
 repository = "https://github.com/QuEraComputing/bloqade-circuit"
 
 [workspace.dependencies]
-kirin = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-arith = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-bitwise = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-cmp = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-constant = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-function = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-interpreter = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a", features = ["derive"] }
-kirin-rewrite = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-scf = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
-kirin-wildcard = { git = "https://github.com/nathanieltornow/kirin.git", rev = "93629607358289f168d4c10405ce32a11c07d04a" }
+kirin = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-arith = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-bitwise = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-cmp = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-constant = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-function = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-interpreter = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488", features = ["derive"] }
+kirin-rewrite = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-scf = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
+kirin-wildcard = { git = "https://github.com/QuEraComputing/kirin.git", rev = "04187fb70508bf24b57e740a78b3edae1a200488" }
 petgraph = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 ppvm-vihaco = { git = "https://github.com/QuEraComputing/ppvm.git", rev = "20008a4354a45d42f1835857416c94db5c9896d5" }
 smallvec = "1.13"
 thiserror = "2"

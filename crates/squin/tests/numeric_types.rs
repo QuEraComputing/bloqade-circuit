@@ -13,9 +13,7 @@ fn program(parameters: &str, result: &str, body: &str) -> String {
         .collect();
     format!(
         "stage @kernel fn @main({}) -> {result};
-         specialize @kernel fn @main({}) -> {result} cfg {{
-           ^entry({parameters}) {{ {body} }}
-         }}",
+         specialize @kernel fn @main({}) -> {result} digraph ^main({parameters}) {{ {body} }}",
         types.join(", "),
         types.join(", ")
     )
@@ -24,10 +22,14 @@ fn program(parameters: &str, result: &str, body: &str) -> String {
 #[test]
 fn mismatched_numeric_types_fail_verification() {
     for (parameters, result, body) in [
-        ("%a: i8, %b: i16", "i8", "%v = add %a, %b -> i8; ret %v;"),
-        ("%a: i8, %b: i8", "u8", "%v = add %a, %b -> u8; ret %v;"),
-        ("%a: i8, %b: u8", "Bool", "%v = eq %a, %b -> Bool; ret %v;"),
-        ("", "i32", "%v = constant 1 -> i32; ret %v;"),
+        ("%a: i8, %b: i16", "i8", "%v = add %a, %b -> i8; yield %v;"),
+        ("%a: i8, %b: i8", "u8", "%v = add %a, %b -> u8; yield %v;"),
+        (
+            "%a: i8, %b: u8",
+            "Bool",
+            "%v = eq %a, %b -> Bool; yield %v;",
+        ),
+        ("", "i32", "%v = constant 1 -> i32; yield %v;"),
     ] {
         let Err(common::Rejected::Invalid(violations)) =
             common::check(&program(parameters, result, body))

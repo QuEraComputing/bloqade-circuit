@@ -1,0 +1,26 @@
+stage @kernel fn @main() -> Int;
+
+specialize @kernel fn @main() -> Int digraph ^main() {
+  %theta = constant 0.125 -> Float;
+  %a0 = alloc;
+  %b0 = alloc;
+  // Every body is a graph: gates, measurements and control flow are its nodes.
+  %a2 = h %a0;
+  %a3 = rz(%theta) %a2;
+  %a4, %b2 = cx %a3, %b0;
+  %a5, %m = measure %a4;
+  %one = is_one %m;
+  // Wires enter the arms of an `if` as ports, and each arm is a graph.
+  %b3 = if %one (%b2) then digraph ^fix(%q: Wire) {
+    %q1 = x %q;
+    yield %q1;
+  } else digraph ^keep(%q: Wire) {
+    yield %q;
+  } -> Wire;
+  // Measure b. The correction leaves it in 0 on every shot.
+  %b4, %mb = measure %b3;
+  free %a5;
+  free %b4;
+  %n = constant 0 -> Int;
+  yield %n;
+}

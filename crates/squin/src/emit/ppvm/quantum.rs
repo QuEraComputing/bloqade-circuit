@@ -33,6 +33,63 @@ impl PpvmEmitter<'_> {
         self.continue_wires(gate)
     }
 
+    /// Push each qubit operand of `channel`, then each probability, and run the noise instruction `name`.
+    pub(super) fn channel(
+        &mut self,
+        channel: &impl Threads,
+        name: &str,
+        probabilities: &[SSAValue],
+    ) -> Result<(), PpvmError> {
+        for operand in self.operands(channel)? {
+            self.push(operand);
+        }
+        for probability in probabilities {
+            self.load(*probability)?;
+        }
+        self.line(format!("circuit::circuit.{name}"));
+        self.continue_wires(channel)
+    }
+
+    /// Write ppvm's `correlatedloss` on the two qubits of `channel` with the probabilities `p`, 0 and `p`.
+    pub(super) fn correlated_loss(
+        &mut self,
+        channel: &impl Threads,
+        p: SSAValue,
+    ) -> Result<(), PpvmError> {
+        for operand in self.operands(channel)? {
+            self.push(operand);
+        }
+        self.load(p)?;
+        self.line("cpu::cpu.const f64, 0.0".to_string());
+        self.load(p)?;
+        self.line("circuit::circuit.correlatedloss".to_string());
+        self.continue_wires(channel)
+    }
+
+    /// Run the rotation `name` on `qubit` by the sum of each value times its factor, in turns.
+    ///
+    /// A term `(a, -1.0)` stands for the angle `-a`. The emitter multiplies
+    /// each term by `tau`, because ppvm reads radians.
+    pub(super) fn rotation(
+        &mut self,
+        name: &str,
+        qubit: Operand,
+        terms: &[(SSAValue, f64)],
+    ) -> Result<(), PpvmError> {
+        self.push(qubit);
+        for (index, (value, factor)) in terms.iter().enumerate() {
+            self.load(*value)?;
+            let scale = factor * std::f64::consts::TAU;
+            self.line(format!("cpu::cpu.const f64, {scale:?}"));
+            self.line("cpu::cpu.mul f64".to_string());
+            if index > 0 {
+                self.line("cpu::cpu.add f64".to_string());
+            }
+        }
+        self.line(format!("circuit::circuit.{name}"));
+        Ok(())
+    }
+
     /// Push each qubit operand and run the circuit instruction `name`.
     pub(super) fn qubit_instruction(&mut self, name: &str, qubits: &[Operand]) {
         for qubit in qubits {

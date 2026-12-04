@@ -1,0 +1,17 @@
+stage @kernel fn @main() -> Int;
+
+specialize @kernel fn @main() -> Int digraph ^main() {
+  %flag = constant true -> Bool;
+  %a0 = alloc;
+  %b0 = alloc;
+  %a1 = if %flag (%a0) then digraph ^then(%q: Wire) {
+    // The arm reads the wire %b0 of the kernel graph, which is no port of the arm.
+    %q1, %b1 = cx %q, %b0;
+    yield %q1;
+  } else digraph ^else(%q: Wire) {
+    yield %q;
+  } -> Wire;
+  free %a1;
+  %n = constant 0 -> Int;
+  yield %n;
+}

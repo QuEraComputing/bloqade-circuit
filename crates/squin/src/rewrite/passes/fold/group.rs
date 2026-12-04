@@ -2,7 +2,7 @@
 
 use kirin::prelude::*;
 
-use crate::ir::dialects::gate::{Gate, Rz};
+use crate::ir::dialects::gate::{Gate, PauliName, RootName, Rotation, RotationName};
 
 /// Name the phase of one phase gate.
 #[derive(Clone, Copy, Debug)]
@@ -16,12 +16,19 @@ pub(super) enum Phase {
 /// Return the phase of `gate` if it is a phase gate.
 pub(super) fn phase(gate: &Gate) -> Option<Phase> {
     Some(match gate {
-        Gate::Z(_) => Phase::Eighths(4),
-        Gate::S(_) => Phase::Eighths(2),
-        Gate::SDag(_) => Phase::Eighths(-2),
-        Gate::T(_) => Phase::Eighths(1),
-        Gate::TDag(_) => Phase::Eighths(-1),
-        Gate::Rz(Rz { angle, .. }) => Phase::Angle(*angle),
+        Gate::Pauli(pauli) if pauli.name == PauliName::Z => Phase::Eighths(4),
+        Gate::Root(root) => match root.name {
+            RootName::S => Phase::Eighths(2),
+            RootName::SDag => Phase::Eighths(-2),
+            RootName::T => Phase::Eighths(1),
+            RootName::TDag => Phase::Eighths(-1),
+            _ => return None,
+        },
+        Gate::Rotation(Rotation {
+            name: RotationName::Rz,
+            angle,
+            ..
+        }) => Phase::Angle(*angle),
         _ => return None,
     })
 }

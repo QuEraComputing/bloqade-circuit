@@ -1,7 +1,7 @@
 //! Give the address lattice the traits that Kirin's classical rules need.
 //!
-//! The rules of `kirin-constant`, `kirin-arith`, `kirin-cmp` and `kirin-scf`
-//! read and write `Address` values through these traits. Integer facts stay
+//! The rules of `kirin-constant`, `kirin-arith` and `kirin-cmp`, and the
+//! squin `for`, read and write `Address` values through these traits. Integer facts stay
 //! known, which keeps register indices known. Every other fact becomes `Top`.
 
 use std::ops::{Add, Mul, Neg, Sub};
@@ -15,6 +15,13 @@ use super::Address;
 use crate::ir::types::Scalar;
 
 impl Address {
+    pub(super) fn integer(&self) -> Option<i64> {
+        match self {
+            Address::Int(index) => Some(*index),
+            _ => None,
+        }
+    }
+
     /// Combine two integers with `op`, and give `Top` for any other pair.
     fn integers(self, rhs: Self, op: impl FnOnce(i64, i64) -> Option<i64>) -> Self {
         match (self, rhs) {

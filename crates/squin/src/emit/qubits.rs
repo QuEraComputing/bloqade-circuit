@@ -1,11 +1,11 @@
-//! Give each qubit a fixed index, as Stim and ppvm number their qubits.
+//! Give each qubit a fixed index, as ppvm numbers its qubits.
 
 use std::collections::HashMap;
 
 use kirin::prelude::*;
 
 use crate::analysis::address::{Address, Addresses, QubitId};
-use crate::ir::{Squin, query};
+use crate::ir::{query, types::SquinType};
 
 /// Name a wire or register whose qubits the address analysis does not know.
 #[derive(Debug)]
@@ -16,16 +16,16 @@ pub(super) struct UnknownQubit(pub(super) String);
 /// An allocation takes a freed index before it takes a new one, so the indices
 /// stay dense. The caller resets a reused index, because its qubit can hold
 /// any state.
-pub(super) struct Qubits<'a> {
-    program: &'a StageInfo<Squin>,
+pub(super) struct Qubits<'a, L: Dialect> {
+    program: &'a StageInfo<L>,
     addresses: &'a Addresses<'a>,
     indices: HashMap<QubitId, u32>,
     freed: Vec<u32>,
     next: u32,
 }
 
-impl<'a> Qubits<'a> {
-    pub(super) fn new(program: &'a StageInfo<Squin>, addresses: &'a Addresses<'a>) -> Self {
+impl<'a, L: Dialect<Type = SquinType>> Qubits<'a, L> {
+    pub(super) fn new(program: &'a StageInfo<L>, addresses: &'a Addresses<'a>) -> Self {
         Self {
             program,
             addresses,
@@ -88,7 +88,15 @@ impl<'a> Qubits<'a> {
     fn qubits(&self, value: SSAValue) -> Result<Vec<QubitId>, UnknownQubit> {
         match self.addresses.of(value) {
             Address::Wire(qubit) => Ok(vec![qubit]),
-            Address::Register(qubits) => Ok(qubits),
+            Address::Register(qubits)
+                if value
+                    .expect_info(self.program)
+                    .ty()
+                    .as_tensor()
+                    .is_some_and(|tensor| tensor.shape.accepts_size(qubits.len() as u64)) =>
+            {
+                Ok(qubits)
+            }
             _ => Err(UnknownQubit(query::name(self.program, value))),
         }
     }

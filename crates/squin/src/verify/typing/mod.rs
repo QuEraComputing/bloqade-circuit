@@ -2,7 +2,7 @@
 //!
 //! Each file holds the type rules of one dialect. The `lent` count of a
 //! register type makes this check enforce two rules. A statement on a whole
-//! register requires `lent=0`. A loop body returns each register with the
+//! register requires `lent=0`. A loop graph yields each register with the
 //! `lent` count that it received.
 
 /// Implement `Typed` for an enum that wraps one statement in each variant.
@@ -18,14 +18,15 @@ macro_rules! delegate {
     };
 }
 
-mod circuit;
-mod conditional;
+mod control;
 mod from_kirin;
 mod gate;
+mod kernel;
 mod measurement;
+mod noise;
 mod qubit;
 mod register;
-mod repeat;
+mod tensor;
 
 use super::TypeCheck;
 use crate::ir::Squin;
@@ -39,18 +40,17 @@ pub trait Typed {
 }
 
 delegate!(Squin {
-    Function,
-    Return,
-    Structured,
+    Kernel,
     Constant,
     Arith,
     Cmp,
     Bitwise,
+    Call,
     Qubit,
     Register,
     Gate,
+    Noise,
     Measurement,
-    Circuit,
-    Conditional,
-    Repeat,
+    Tensor,
+    Control,
 });

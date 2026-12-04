@@ -1,8 +1,9 @@
 //! Define what a squin program is made of.
 //!
 //! `types` holds the type lattice. `dialects` holds the statements. `traits`
-//! holds the traits that describe the shape of a statement. `Squin` combines
-//! the dialects with the Kirin statements into one language.
+//! holds the traits that describe the shape of a statement. `Squin`
+//! combines the dialects with the Kirin statements into one language, and
+//! `SquinStage` holds one stage of a program.
 
 pub mod dialects;
 mod language;
@@ -11,4 +12,7 @@ pub mod query;
 pub mod traits;
 pub mod types;
 
-pub use language::Squin;
+mod stage;
+
+pub use language::{Language, Squin};
+pub use stage::{Program, SquinStage};
