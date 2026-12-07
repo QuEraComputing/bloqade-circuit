@@ -50,7 +50,7 @@ fn gate_count(stage: &StageInfo<Squin>) -> usize {
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let [command, path, rest @ ..] = &arguments[..] else {
-        return Err("usage: tour kernel|verify|optimize|emit FILE [OUT]".into());
+        return Err("usage: tour kernel|show|verify|optimize|emit FILE [OUT]".into());
     };
     match command.as_str() {
         "kernel" => {
