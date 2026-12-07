@@ -49,6 +49,7 @@ pub struct BranchFrame<V, E> {
 }
 
 impl<V, E> BranchFrame<V, E> {
+    /// Start a frame that runs each arm in `arms` on the facts `inputs`.
     fn new(stage: CompileStage, index: EnvIndex, arms: Vec<DiGraph>, inputs: Product<V>) -> Self {
         Self {
             stage,

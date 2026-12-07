@@ -40,6 +40,7 @@ pub(super) struct ArmEnd {
 }
 
 impl<'a> Qubits<'a> {
+    /// Start a qubit index pool for the stage `program` with the qubit facts `addresses`.
     pub(super) fn new(program: &'a StageInfo<Squin>, addresses: &'a Addresses<'a>) -> Self {
         Self {
             program,

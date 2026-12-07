@@ -40,6 +40,7 @@ macro_rules! one_qubit_pairs {
             }
         )+
 
+        /// Return the cancel rules of the one-qubit gates.
         fn one_qubit(stage: &mut Stage) -> Vec<PatternRule<Squin>> {
             vec![$($rule(stage)),+]
         }
@@ -61,6 +62,7 @@ macro_rules! two_qubit_pairs {
             }
         )+
 
+        /// Return the cancel rules of the two-qubit gates.
         fn two_qubit(stage: &mut Stage) -> Vec<PatternRule<Squin>> {
             vec![$($rule(stage)),+]
         }

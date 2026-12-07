@@ -41,6 +41,7 @@ pub fn gate_rules() -> RuleSet<Squin> {
 
 type Stage = kirin::ir::BuilderStageInfo<PatternLanguage<Squin>>;
 
+/// Build a rule set from the patterns that `patterns` writes into a pattern stage.
 fn build(patterns: impl FnOnce(&mut Stage) -> Vec<PatternRule<Squin>>) -> RuleSet<Squin> {
     // The patterns are fixed Rust code, so a rejected pattern is a bug in this crate.
     RuleSet::build(patterns).expect("the squin gate rules are valid patterns")

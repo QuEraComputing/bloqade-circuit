@@ -54,6 +54,7 @@ macro_rules! inline_first {
 
 pub(crate) use inline_first;
 
+/// Return the row-major offset of each cell of `update`, or describe why the emitter cannot know them.
 fn tensor_offsets(
     update: &crate::ir::dialects::tensor::TensorUpdate,
     addresses: &crate::analysis::address::Addresses<'_>,

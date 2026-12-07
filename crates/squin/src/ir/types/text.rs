@@ -82,6 +82,7 @@ impl<'t> HasParser<'t> for SquinType {
     }
 }
 
+/// Parse the length of one axis, such as `3` or `?`.
 fn axis<'t, I: TokenInput<'t>>() -> BoxedParser<'t, I, Length> {
     select! { Token::Int(text) => text }
         .try_map(|text: &str, span| {

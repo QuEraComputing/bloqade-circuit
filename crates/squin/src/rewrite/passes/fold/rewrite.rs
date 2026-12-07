@@ -35,6 +35,7 @@ const S_DAG_GATE: Make = |wire, wire_out| root(RootName::SDag, wire, wire_out);
 const T_GATE: Make = |wire, wire_out| root(RootName::T, wire, wire_out);
 const T_DAG_GATE: Make = |wire, wire_out| root(RootName::TDag, wire, wire_out);
 
+/// Return the root gate `name` from `wire` to `wire_out`.
 fn root(name: RootName, wire: SSAValue, wire_out: ResultValue) -> Gate {
     Gate::Root(Root {
         name,

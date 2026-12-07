@@ -28,6 +28,7 @@ struct Scan {
 }
 
 impl Scan {
+    /// Scan `statements` in order and return the groups that they form.
     fn groups(mut self, stage: &StageInfo<Squin>, statements: &[Statement]) -> Vec<Group> {
         for &statement in statements {
             match statement.definition(stage) {
@@ -40,6 +41,7 @@ impl Scan {
         self.done
     }
 
+    /// Record the phase of `gate` if it has one, and give each output wire its parity.
     fn gate(&mut self, statement: Statement, gate: &Gate) {
         let threads = gate.threads();
         let inputs: Vec<Parity> = threads.iter().map(|(wire, _)| self.parity(*wire)).collect();
@@ -62,6 +64,7 @@ impl Scan {
         }
     }
 
+    /// Add the phase gate `statement` to the open group of `parity`.
     fn record(&mut self, statement: Statement, phase: Phase, parity: &Parity) {
         let occurrence = Occurrence {
             statement,
@@ -86,6 +89,7 @@ impl Scan {
         parity
     }
 
+    /// Return the parity of a new variable.
     fn fresh(&mut self) -> Parity {
         self.next += 1;
         Parity::fresh(self.next)

@@ -1,3 +1,5 @@
+//! Parse and print `tensor.update`, whose cells group their coordinates in tuples.
+
 use super::*;
 use kirin::parsers::chumsky::prelude::*;
 use kirin::parsers::{

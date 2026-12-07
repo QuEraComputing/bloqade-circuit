@@ -9,6 +9,7 @@ use crate::ir::types::{Element, Shape, SquinType, TensorType};
 /// The verifier implements this trait. A statement uses the provided methods,
 /// which build on the required ones.
 pub trait TypeCheck {
+    /// Return the value of `value` if an integer constant defines it.
     fn integer_constant(&self, _value: SSAValue) -> Option<i64> {
         None
     }

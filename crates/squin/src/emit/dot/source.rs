@@ -14,6 +14,7 @@ pub(super) struct Anchor {
 }
 
 impl Anchor {
+    /// Return an anchor at the node `node` outside any box.
     pub(super) fn node(node: String) -> Self {
         Self {
             node,
@@ -42,6 +43,7 @@ pub(super) struct Source {
 }
 
 impl Source {
+    /// Return a drawing with the label text `text` that the anchors `from` produce.
     pub(super) fn new(text: String, from: Vec<Anchor>) -> Self {
         Self {
             text,
@@ -85,6 +87,7 @@ pub(super) enum Kind {
 }
 
 impl Kind {
+    /// Return the kind of a value of type `ty`, which picks the color of its edges.
     pub(super) fn of(ty: SquinType) -> Self {
         match ty {
             SquinType::Wire => Kind::Wire,

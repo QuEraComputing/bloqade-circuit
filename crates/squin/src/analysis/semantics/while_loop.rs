@@ -54,6 +54,7 @@ pub struct WhileFrame<V, E> {
 }
 
 impl<V, E> WhileFrame<V, E> {
+    /// Start a frame that runs `body` on `inputs`, of which the first `carried` facts change from run to run.
     pub(crate) fn new(
         stage: CompileStage,
         index: EnvIndex,

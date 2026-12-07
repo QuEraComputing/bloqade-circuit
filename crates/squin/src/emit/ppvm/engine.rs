@@ -42,6 +42,7 @@ pub struct PpvmEmitter<'a> {
 }
 
 impl<'a> PpvmEmitter<'a> {
+    /// Start an emitter for the stage `stage` of `program` with the qubit facts `addresses`.
     pub(super) fn new(
         program: &'a StageInfo<Squin>,
         stage: CompileStage,

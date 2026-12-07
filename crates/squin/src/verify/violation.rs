@@ -1,3 +1,5 @@
+//! Name the verifier rules and describe each violation that the verifier reports.
+
 use std::fmt;
 
 use kirin::prelude::{DiGraph, SSAValue, Statement};
@@ -23,7 +25,9 @@ pub enum Rule {
 /// Hold an SSA value with its name in the program text, such as `%r1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named {
+    /// Hold the value.
     pub value: SSAValue,
+    /// Hold the name of the value in the program text.
     pub name: String,
 }
 
@@ -36,7 +40,9 @@ impl fmt::Display for Named {
 /// Hold a statement with its description in the program text, such as `the statement that defines %r1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Site {
+    /// Hold the statement.
     pub statement: Statement,
+    /// Hold the description of the statement.
     pub name: String,
 }
 
@@ -118,10 +124,12 @@ pub(super) struct Report {
 }
 
 impl Report {
+    /// Add `violation` to the report.
     pub(super) fn add(&mut self, violation: Violation) {
         self.violations.push(violation);
     }
 
+    /// Return every violation of the report, or `Ok` if it has none.
     pub(super) fn finish(self) -> Result<(), Vec<Violation>> {
         if self.violations.is_empty() {
             Ok(())

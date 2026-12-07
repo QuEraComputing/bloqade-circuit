@@ -125,8 +125,10 @@ pub fn name<L: Dialect>(stage: &StageInfo<L>, value: SSAValue) -> String {
     }
 }
 
+/// Map each function name of a stage to its staged function.
 pub(crate) type NamedFunctions = HashMap<String, StagedFunction>;
 
+/// Return each live staged function of `stage` by its name.
 pub(crate) fn named_functions(program: &Program, stage: &StageInfo<Squin>) -> NamedFunctions {
     stage
         .staged_function_arena()
@@ -136,10 +138,13 @@ pub(crate) fn named_functions(program: &Program, stage: &StageInfo<Squin>) -> Na
         .collect()
 }
 
+/// Tell that a named call selects a function with more than one live specialization.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("The named call to @{name} requires one live specialization. The function has {count}.")]
 pub struct AmbiguousCallee {
+    /// Hold the name of the function.
     pub name: String,
+    /// Count the live specializations of the function.
     pub count: usize,
 }
 

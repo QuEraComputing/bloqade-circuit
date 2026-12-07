@@ -75,6 +75,7 @@ pub struct CountedFrame<V, E> {
 }
 
 impl<V: Clone, E: From<InterpreterError>> CountedFrame<V, E> {
+    /// Return the fact of the index port for the next run.
     fn index(&self) -> Result<V, E> {
         let missing = "a `for` graph without its index port";
         self.entry

@@ -35,6 +35,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for While {
     }
 }
 
+/// Return `results` as SSA values.
 fn values(results: &[ResultValue]) -> Vec<SSAValue> {
     results.iter().map(|result| (*result).into()).collect()
 }

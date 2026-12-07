@@ -16,6 +16,7 @@ mod tensor;
 
 use super::PpvmError;
 
+/// Return the error for a construct `what` that the ppvm emitter cannot lower.
 fn unsupported(what: &str) -> PpvmError {
     PpvmError::Unsupported(what.to_string())
 }

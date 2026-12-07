@@ -1,3 +1,5 @@
+//! Define the constant values of squin and their text form.
+
 use std::fmt;
 
 use kirin::parsers::chumsky::prelude::*;

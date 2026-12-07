@@ -1,3 +1,5 @@
+//! Define the length of one tensor axis.
+
 use std::fmt;
 
 /// Hold the length of one axis of a tensor.

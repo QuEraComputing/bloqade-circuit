@@ -1,3 +1,8 @@
+//! Define the shape of a tensor.
+//!
+//! A shape lists the length of each axis. The crate keeps one shared copy of
+//! each shape, so a `Shape` is a small value that the code copies freely.
+
 use std::collections::HashSet;
 use std::fmt;
 use std::sync::{Mutex, OnceLock};
@@ -27,10 +32,12 @@ impl Shape {
         Ok(Self(shared))
     }
 
+    /// Return the length of each axis, from the outermost axis to the innermost axis.
     pub fn dimensions(self) -> &'static [Length] {
         self.0
     }
 
+    /// Multiply the known lengths of `dims`, or return `None` if the product overflows `u64`.
     fn known_product(dims: &[Length]) -> Option<u64> {
         dims.iter().try_fold(1u64, |n, axis| match axis {
             Length::Known(size) => n.checked_mul(*size),
@@ -38,6 +45,7 @@ impl Shape {
         })
     }
 
+    /// Return the number of elements, which is `Any` if an axis has the length `Any` and no axis has the length 0.
     pub fn size(self) -> Length {
         if self.0.contains(&Length::Known(0)) {
             Length::Known(0)
@@ -48,6 +56,7 @@ impl Shape {
         }
     }
 
+    /// Tell whether a tensor of this shape can hold `size` elements.
     pub fn accepts_size(self, size: u64) -> bool {
         match self.size() {
             Length::Known(n) => n == size,
@@ -97,10 +106,12 @@ impl Shape {
         )
     }
 
+    /// Tell whether every tensor of this shape also has the shape `other`.
     pub(super) fn is_subseteq(self, other: Self) -> bool {
         self.0.len() == other.0.len() && self.0.iter().zip(other.0).all(|(a, b)| a.is_subseteq(*b))
     }
 
+    /// Return the smallest shape that holds both shapes, or `None` if no such shape exists.
     pub(super) fn join(self, other: Self) -> Option<Self> {
         if self == other {
             return Some(self);
@@ -117,6 +128,7 @@ impl Shape {
         Self::new(&dims).ok()
     }
 
+    /// Return the largest shape that both shapes hold, or `None` if no such shape exists.
     pub(super) fn meet(self, other: Self) -> Option<Self> {
         if self == other {
             return Some(self);

@@ -12,6 +12,7 @@ pub(super) struct Parity {
 }
 
 impl Parity {
+    /// Return the parity of the one variable `variable`.
     pub(super) fn fresh(variable: u32) -> Self {
         let variables = vec![variable];
         Parity {

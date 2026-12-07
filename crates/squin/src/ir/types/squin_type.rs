@@ -1,3 +1,5 @@
+//! Define `SquinType`, the type of every squin value, and its lattice.
+
 use kirin_arith::ArithType;
 use std::fmt;
 

@@ -28,6 +28,7 @@ pub fn calls(program: &Program, stage: &str) -> Result<(), Vec<Violation>> {
     }
 }
 
+/// Check every call of the kernel stage `stage` and return each violation.
 fn check(program: &Program, stage: &StageInfo<Squin>) -> Result<(), Vec<Violation>> {
     let functions = query::named_functions(program, stage);
     let sites = calls::call_sites(stage, &functions);

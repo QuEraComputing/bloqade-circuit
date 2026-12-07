@@ -9,19 +9,6 @@ use crate::ir::query;
 use crate::ir::types::SquinType;
 
 impl DotEmitter<'_> {
-    pub(super) fn operands(&self) -> Vec<SSAValue> {
-        self.current().arguments(self.program).copied().collect()
-    }
-
-    pub(super) fn results(&self) -> Vec<SSAValue> {
-        let results = self.current().results(self.program);
-        results.map(|result| (*result).into()).collect()
-    }
-
-    pub(super) fn ty(&self, value: SSAValue) -> SquinType {
-        *value.expect_info(self.program).ty()
-    }
-
     /// Return the drawing of `value`, or a source with its short name if the walk has not drawn it.
     pub(super) fn source(&self, value: SSAValue) -> Source {
         self.sources
@@ -30,6 +17,7 @@ impl DotEmitter<'_> {
             .unwrap_or_else(|| Source::new(short(&query::name(self.program, value)), Vec::new()))
     }
 
+    /// Return the label text of `value`, such as `0.25` or `%a1`.
     pub(super) fn text(&self, value: SSAValue) -> String {
         self.source(value).text
     }

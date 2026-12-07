@@ -120,6 +120,7 @@ pub(super) fn names(emitter: &DotEmitter<'_>, values: &[SSAValue]) -> String {
     names.join(", ")
 }
 
+/// Return `results` as SSA values.
 pub(super) fn values(results: &[ResultValue]) -> Vec<SSAValue> {
     results.iter().map(|result| (*result).into()).collect()
 }

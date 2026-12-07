@@ -13,10 +13,12 @@ pub(super) struct Program<'a> {
 }
 
 impl<'a> Program<'a> {
+    /// Return a view of `stage`.
     pub(super) fn new(stage: &'a StageInfo<Squin>) -> Self {
         Self { stage }
     }
 
+    /// Return the value of the integer constant that defines `value`, if a constant defines it.
     pub(super) fn integer_constant(self, value: SSAValue) -> Option<i64> {
         let SSAKind::Result(statement, _) = *value.expect_info(self.stage).kind() else {
             return None;
@@ -60,14 +62,17 @@ impl<'a> Program<'a> {
         Site { statement, name }
     }
 
+    /// Return the definition of `statement`.
     pub(super) fn definition(self, statement: Statement) -> &'a Squin {
         statement.definition(self.stage)
     }
 
+    /// Return the operands of `statement`, in order.
     pub(super) fn operands(self, statement: Statement) -> impl Iterator<Item = SSAValue> + 'a {
         statement.arguments(self.stage).copied()
     }
 
+    /// Return the results of `statement`, in order.
     pub(super) fn results(self, statement: Statement) -> impl Iterator<Item = SSAValue> + 'a {
         statement.results(self.stage).map(|result| (*result).into())
     }

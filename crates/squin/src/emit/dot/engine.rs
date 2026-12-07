@@ -9,6 +9,7 @@ use kirin_interpreter::{EnvIndex, EnvStore};
 
 use super::source::{Source, quote};
 use super::{DotError, EmitDot, View};
+use crate::ir::types::SquinType;
 use crate::ir::{Squin, query};
 
 /// Run the `EmitDot` rules over one kernel and collect the lines of the picture.
@@ -69,6 +70,22 @@ impl<'a> DotEmitter<'a> {
     pub(super) fn current(&self) -> Statement {
         self.current
             .expect("the emitter sets the statement before it runs a rule")
+    }
+
+    /// Return the operands of the statement whose rule runs now.
+    pub(super) fn operands(&self) -> Vec<SSAValue> {
+        self.current().arguments(self.program).copied().collect()
+    }
+
+    /// Return the results of the statement whose rule runs now.
+    pub(super) fn results(&self) -> Vec<SSAValue> {
+        let results = self.current().results(self.program);
+        results.map(|result| (*result).into()).collect()
+    }
+
+    /// Return the type of `value`.
+    pub(super) fn ty(&self, value: SSAValue) -> SquinType {
+        *value.expect_info(self.program).ty()
     }
 
     /// Return a new Graphviz name with the prefix `prefix`, such as `n4`.

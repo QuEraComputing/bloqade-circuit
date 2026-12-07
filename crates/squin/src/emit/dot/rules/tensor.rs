@@ -1,3 +1,5 @@
+//! Draw `tensor.update` as a box around its graph.
+
 use kirin_interpreter::dialect::Interpretable;
 
 use crate::emit::dot::boxes::OUTER;

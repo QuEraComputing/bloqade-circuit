@@ -26,6 +26,7 @@ pub enum PpvmError {
     Interpreter(#[from] InterpreterError),
 }
 
+/// Join the messages of `violations`, one on each line.
 fn lines(violations: &[Violation]) -> String {
     let lines: Vec<String> = violations.iter().map(Violation::to_string).collect();
     lines.join("\n")

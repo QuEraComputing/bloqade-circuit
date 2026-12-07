@@ -30,6 +30,7 @@ pub fn lender(stage: &StageInfo<Squin>, wire: SSAValue) -> Lender {
     walk(stage, wire, &mut HashSet::new())
 }
 
+/// Follow `value` back to the `borrow` that lent it, and skip each value in `seen`.
 fn walk(stage: &StageInfo<Squin>, value: SSAValue, seen: &mut HashSet<SSAValue>) -> Lender {
     if !seen.insert(value) {
         return Lender::Unknown;
@@ -97,6 +98,7 @@ fn port(
     follow(stage, input.copied(), seen)
 }
 
+/// Follow `value` back to its lender, or return `Lender::Unknown` if there is no value.
 fn follow(
     stage: &StageInfo<Squin>,
     value: Option<SSAValue>,

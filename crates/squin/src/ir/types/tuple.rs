@@ -37,6 +37,7 @@ impl Tuple {
         Tuple(leaked)
     }
 
+    /// Return the element types of the tuple, in order.
     pub fn elements(self) -> &'static [SquinType] {
         self.0
     }

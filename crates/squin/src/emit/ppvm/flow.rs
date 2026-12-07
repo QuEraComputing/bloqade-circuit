@@ -142,6 +142,7 @@ impl PpvmEmitter<'_> {
         Ok(slots)
     }
 
+    /// Define the carried slots of each of `values`.
     fn define_all_carried(&mut self, values: &[SSAValue]) -> Result<Vec<Vec<Slot>>, PpvmError> {
         values
             .iter()

@@ -92,6 +92,7 @@ fn constant(
     Ok(result.into())
 }
 
+/// Return a new result of type `Wire`.
 fn wire(rewriter: &mut Rewriter<'_, Squin>) -> ResultValue {
     rewriter.new_result(SquinType::Wire)
 }

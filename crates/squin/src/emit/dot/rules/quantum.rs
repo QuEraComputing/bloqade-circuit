@@ -38,6 +38,7 @@ rules! {
     IsLost => |_this, emitter| emitter.fold("is_lost", |texts| format!("{} lost", texts[0]));
 }
 
+/// Return the keyword of the Pauli gate `name`.
 fn pauli(name: PauliName) -> &'static str {
     match name {
         PauliName::X => "x",
@@ -46,6 +47,7 @@ fn pauli(name: PauliName) -> &'static str {
     }
 }
 
+/// Return the keyword of the root gate `name`.
 fn root(name: RootName) -> &'static str {
     match name {
         RootName::S => "s",
@@ -59,6 +61,7 @@ fn root(name: RootName) -> &'static str {
     }
 }
 
+/// Return the keyword of the rotation gate `name`.
 fn rotation(name: RotationName) -> &'static str {
     match name {
         RotationName::Rx => "rx",
@@ -67,6 +70,7 @@ fn rotation(name: RotationName) -> &'static str {
     }
 }
 
+/// Return the keyword of the controlled gate `name`.
 fn controlled(name: ControlledName) -> &'static str {
     match name {
         ControlledName::CX => "cx",

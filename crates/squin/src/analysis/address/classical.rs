@@ -15,6 +15,7 @@ use super::Address;
 use crate::ir::types::Scalar;
 
 impl Address {
+    /// Return the integer that this fact names, if it names one.
     pub(super) fn integer(&self) -> Option<i64> {
         match self {
             Address::Int(index) => Some(*index),
