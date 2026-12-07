@@ -9,7 +9,7 @@
 //! labels each edge with the SSA name of its value. The simple view draws the
 //! gates, the allocations, the measurements and the control flow boxes. It
 //! folds constants and classical expressions into the labels, such as
-//! `rz(0.25)` or `if bits[0] = 1`, and it shows a borrowed element as `r[i]`.
+//! `rz(0.25)` or `if bits[0] = 1`, and it shows an updated element as `r[i]`.
 //!
 //! The emitter skips the verifier, so it also draws a program that breaks a
 //! rule. Run `dot -Tsvg` from Graphviz on the output to get a picture.

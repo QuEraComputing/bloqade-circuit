@@ -31,8 +31,8 @@ impl Anchor {
 /// operands in `from`. A constant has its literal as its `text` and no node.
 ///
 /// A register in the simple view also keeps, in `elements`, the nodes of each
-/// element that a `release` put back, such as the `h` gate of `r[0]`. A
-/// later `borrow` of that element then starts at the gate on that element,
+/// element that a `tensor.update` wrote back, such as the `h` gate of `r[0]`.
+/// A later update of that element then starts at the gate on that element,
 /// and an edge from the whole register starts at every node in `from` and
 /// `elements`.
 #[derive(Clone, Debug, Default)]
@@ -64,7 +64,7 @@ impl Source {
         all
     }
 
-    /// Return the nodes of the element `index`, or the nodes of the whole register if no `release` put that element back.
+    /// Return the nodes of the element `index`, or the nodes of the whole register if no update wrote that element back.
     pub(super) fn element(&self, index: &str) -> Vec<Anchor> {
         let found = self.elements.iter().find(|(key, _)| key == index);
         found.map_or_else(|| self.from.clone(), |(_, from)| from.clone())
@@ -82,7 +82,6 @@ impl Source {
 pub(super) enum Kind {
     Wire,
     Register,
-    Slot,
     Classical,
 }
 
@@ -92,20 +91,18 @@ impl Kind {
         match ty {
             SquinType::Wire => Kind::Wire,
             SquinType::Tensor(tensor) if tensor.element == Element::Wire => Kind::Register,
-            SquinType::Slot => Kind::Slot,
             _ => Kind::Classical,
         }
     }
 
     /// Return the Graphviz attributes of an edge that carries a value of this kind.
     ///
-    /// A wire is blue, a register is purple, a slot is dotted, and a
-    /// classical value is a thin gray line.
+    /// A wire is blue, a register is purple, and a classical value is a
+    /// thin gray line.
     pub(super) fn style(self) -> &'static str {
         match self {
             Kind::Wire => "color=\"#2e86c1\", penwidth=1.4",
             Kind::Register => "color=\"#8e44ad\", penwidth=1.4",
-            Kind::Slot => "color=\"#999999\", style=dotted",
             Kind::Classical => "color=\"#999999\"",
         }
     }

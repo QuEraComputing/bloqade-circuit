@@ -1,7 +1,7 @@
-//! Define the register dialect: the statements on arrays of qubits.
+//! Define the register dialect: the statements on whole arrays of qubits.
 //!
-//! A `borrow` takes one element out, and a `release` puts it back. Every other
-//! statement needs a register with every element in place.
+//! `tensor.update` reaches one element of a register. Every statement here
+//! acts on the whole register.
 
 // The builders that `derive(Dialect)` generates write `field: field`, and clippy
 // reports that code at the fields of this file.
@@ -94,53 +94,6 @@ pub struct MeasureRegister {
     pub results: ResultValue,
 }
 
-/// Lend the qubit at `index` of `register` to a wire.
-///
-/// The element stays empty until a `release` consumes `slot`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[kirin(builders, type = SquinType)]
-#[chumsky(format = "$borrow {register}, {index} -> {register_out:type}")]
-pub struct Borrow {
-    pub register: SSAValue,
-    pub index: SSAValue,
-    pub register_out: ResultValue,
-    #[kirin(type = SquinType::Slot)]
-    pub slot: ResultValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire: ResultValue,
-}
-
-/// Put the qubit of `wire` back into the element that `slot` names.
-///
-/// The wire must carry the qubit that the `borrow` of `slot` took out.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[kirin(builders, type = SquinType)]
-#[chumsky(format = "$release {register}, {slot}, {wire} -> {register_out:type}")]
-pub struct Release {
-    pub register: SSAValue,
-    pub slot: SSAValue,
-    pub wire: SSAValue,
-    pub register_out: ResultValue,
-}
-
-/// Put the qubit of `wire` at `index` and return the qubit that was there.
-///
-/// This is the statement that moves a qubit to a new register position.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[kirin(builders, type = SquinType)]
-#[chumsky(format = "$replace {register}, {index}, {wire} -> {register_out:type}")]
-pub struct Replace {
-    pub register: SSAValue,
-    pub index: SSAValue,
-    pub wire: SSAValue,
-    pub register_out: ResultValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
-}
-
 /// Hold one statement of the register dialect.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint, Interpretable)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -154,9 +107,6 @@ pub enum RegisterOp {
     Join(Join),
     LengthOf(LengthOf),
     MeasureRegister(MeasureRegister),
-    Borrow(Borrow),
-    Release(Release),
-    Replace(Replace),
 }
 
 delegate!(RegisterOp {
@@ -167,7 +117,4 @@ delegate!(RegisterOp {
     Join,
     LengthOf,
     MeasureRegister,
-    Borrow,
-    Release,
-    Replace,
 });

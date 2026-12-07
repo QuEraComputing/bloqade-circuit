@@ -38,18 +38,6 @@ fn a_wire_that_nothing_consumes_fails() {
 }
 
 #[test]
-fn a_whole_register_statement_on_a_lent_register_fails() {
-    let body = with_register(
-        "         %r1, %s, %a0 = borrow %r0, %i -> Tensor[Wire; 2; lent=1];
-         %r2, %bits = measure_register %r1 -> Tensor[Wire; 2; lent=1], Tensor[MeasurementResult; 2];
-         %r3 = release %r2, %s, %a0 -> Tensor[Wire; 2];
-         free_register %r3;
-",
-    );
-    assert_eq!(rules("", &body), [Rule::Type]);
-}
-
-#[test]
 fn an_update_moves_a_qubit_to_a_new_position() {
     let body = with_register(
         "%a = alloc;

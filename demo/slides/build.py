@@ -241,13 +241,13 @@ def rules():
     """List the local rules of the verifier."""
     items = [
         ("Scope", "A graph reads only its ports, its captures and its own nodes, and it has no cycle."),
-        ("SingleUse", "Each wire, register and slot has exactly one user in its graph."),
+        ("SingleUse", "Each wire and register has exactly one user in its graph."),
         ("Capture", "A capture holds a classical value, and the kernel graph has no capture."),
         ("Type", "Each operand and each result has the type its statement expects."),
     ]
     rows = "".join(f"<div><code>{name}</code><span>{text}</span></div>" for name, text in items)
     return f"""<div class="rules">{rows}</div>
-<div class="result" data-step="1">Each rule reads one graph at a time. Borrow checking across loops and registers is left to Kirin.</div>"""
+<div class="result" data-step="1">Each rule reads one graph at a time, and no rule follows a qubit through a loop or a register.</div>"""
 
 
 def pipeline():

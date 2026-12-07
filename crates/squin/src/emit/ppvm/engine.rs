@@ -7,7 +7,7 @@ use kirin::prelude::*;
 use kirin_interpreter::dialect::{Interp, Interpretable};
 use kirin_interpreter::{Env, EnvIndex, EnvStore};
 
-use super::locals::Slot;
+use super::locals::Local;
 use super::source::one_line;
 use super::{EmitPpvm, PpvmError};
 use crate::analysis::address::Addresses;
@@ -27,13 +27,13 @@ pub struct PpvmEmitter<'a> {
     pub(super) addresses: &'a Addresses<'a>,
     pub(super) qubits: Qubits<'a>,
     stage: CompileStage,
-    pub(super) env: EnvStore<Infallible, SSAValue, Vec<Slot>>,
+    pub(super) env: EnvStore<Infallible, SSAValue, Vec<Local>>,
     pub(super) index: EnvIndex,
     current: Option<Statement>,
     /// Hold the lines that run before the body, such as the register tables.
     pub(super) prologue: Vec<String>,
     /// Map the qubit indices of a register to the slot of its table.
-    pub(super) tables: HashMap<Vec<u32>, Slot>,
+    pub(super) tables: HashMap<Vec<u32>, Local>,
     lines: Vec<String>,
     pub(super) slots: u32,
     labels: u32,
@@ -131,7 +131,7 @@ impl<'a> PpvmEmitter<'a> {
 }
 
 impl Interp for PpvmEmitter<'_> {
-    type Value = Vec<Slot>;
+    type Value = Vec<Local>;
     type Error = PpvmError;
     type Effect = ();
     type Semantics = EmitPpvm;
@@ -154,7 +154,7 @@ impl Env for PpvmEmitter<'_> {
     type Anchor = SSAValue;
 
     /// Return the slots of `anchor`, or an error if no rule defined it yet.
-    fn env_read(&self, index: EnvIndex, anchor: SSAValue) -> Result<Vec<Slot>, PpvmError> {
+    fn env_read(&self, index: EnvIndex, anchor: SSAValue) -> Result<Vec<Local>, PpvmError> {
         self.env.read(index, anchor)?.ok_or_else(|| {
             let name = query::name(self.program, anchor);
             PpvmError::Unsupported(format!("the value {name} before its definition"))
@@ -165,7 +165,7 @@ impl Env for PpvmEmitter<'_> {
         &mut self,
         index: EnvIndex,
         anchor: SSAValue,
-        data: Vec<Slot>,
+        data: Vec<Local>,
     ) -> Result<(), PpvmError> {
         Ok(self.env.write(index, anchor, data)?)
     }

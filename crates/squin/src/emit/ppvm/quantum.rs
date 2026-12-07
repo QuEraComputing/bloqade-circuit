@@ -4,7 +4,7 @@ use kirin::prelude::*;
 
 use super::PpvmEmitter;
 use super::PpvmError;
-use super::locals::Slot;
+use super::locals::Local;
 use super::operand::Operand;
 use crate::ir::traits::Threads;
 
@@ -112,7 +112,7 @@ impl PpvmEmitter<'_> {
     }
 
     /// Measure the qubit `qubit` and store the outcome in `slot`.
-    pub(super) fn measure(&mut self, qubit: Operand, slot: Slot) {
+    pub(super) fn measure(&mut self, qubit: Operand, slot: Local) {
         self.qubit_instruction("measure", &[qubit]);
         self.store_into(&[slot]);
     }

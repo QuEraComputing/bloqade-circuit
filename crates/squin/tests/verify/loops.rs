@@ -18,21 +18,6 @@ fn a_loop_that_updates_each_element_passes() {
 }
 
 #[test]
-fn a_loop_body_that_keeps_a_borrow_open_fails() {
-    let body = with_register(
-        "%r3 = for %i..%n step %j (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 2]) {
-           %r1, %s, %a = borrow %r, %k -> Tensor[Wire; 2; lent=1];
-           free %a;
-           yield %r1;
-         } -> Tensor[Wire; 2];
-         free_register %r3;",
-    );
-    let found = rules("", &body);
-    assert!(found.contains(&Rule::Type), "{found:?}");
-    assert!(found.contains(&Rule::SingleUse), "{found:?}");
-}
-
-#[test]
 fn a_for_with_an_edge_port_that_no_result_carries_fails() {
     let body = "%n = constant 3 -> Int;
                 %zero = constant 0 -> Int;

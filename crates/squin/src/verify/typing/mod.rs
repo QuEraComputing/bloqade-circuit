@@ -1,9 +1,6 @@
 //! Check the operand types and the result types of each statement.
 //!
-//! Each file holds the type rules of one dialect. The `lent` count of a
-//! register type makes this check enforce two rules. A statement on a whole
-//! register requires `lent=0`. A loop graph yields each register with the
-//! `lent` count that it received.
+//! Each file holds the type rules of one dialect.
 
 /// Implement `Typed` for an enum that wraps one statement in each variant.
 macro_rules! delegate {

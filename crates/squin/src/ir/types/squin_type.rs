@@ -9,7 +9,7 @@ use super::{Element, Length, TensorType, Tuple};
 
 /// Name the type of each value of a squin program.
 ///
-/// `Wire`, `Slot` and a tensor of wires are the linear types. A program must use each
+/// `Wire` and a tensor of wires are the linear types. A program must use each
 /// value of a linear type exactly once.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -24,14 +24,10 @@ pub enum SquinType {
     Bool,
     /// The result of one measurement.
     MeasurementResult,
-    /// Store elements in row-major order. A wire tensor carries its outstanding borrow count.
+    /// Store elements in row-major order.
     Tensor(TensorType<Element>),
     /// One qubit at one point in the program.
     Wire,
-    /// A token for one empty element of a register.
-    ///
-    /// `borrow` makes the token, and `release` consumes it to fill the element.
-    Slot,
     /// The results of a kernel with more than one result, such as `(Wire, MeasurementResult)`.
     ///
     /// Only a signature holds a tuple. No value has a tuple type.
@@ -53,7 +49,7 @@ impl SquinType {
     pub fn is_linear(self) -> bool {
         match self {
             Self::Tensor(tensor) => tensor.element.ty().is_linear(),
-            Self::Wire | Self::Slot => true,
+            Self::Wire => true,
             _ => false,
         }
     }
@@ -64,9 +60,7 @@ impl Lattice for SquinType {
         use SquinType::{Any, Bottom, Tensor};
         match (*self, *other) {
             (Bottom, _) | (_, Any) => true,
-            (Tensor(a), Tensor(b)) => {
-                a.element == b.element && a.lent == b.lent && a.shape.is_subseteq(b.shape)
-            }
+            (Tensor(a), Tensor(b)) => a.element == b.element && a.shape.is_subseteq(b.shape),
             (SquinType::Tuple(left), SquinType::Tuple(right)) => left.is_subseteq(right),
             (left, right) => left == right,
         }
@@ -76,7 +70,7 @@ impl Lattice for SquinType {
         use SquinType::{Any, Bottom, Tensor};
         match (*self, *other) {
             (Bottom, ty) | (ty, Bottom) => ty,
-            (Tensor(a), Tensor(b)) if a.element == b.element && a.lent == b.lent => a
+            (Tensor(a), Tensor(b)) if a.element == b.element => a
                 .shape
                 .join(b.shape)
                 .map_or(Any, |shape| Tensor(TensorType { shape, ..a })),
@@ -92,7 +86,7 @@ impl Lattice for SquinType {
         use SquinType::{Any, Bottom, Tensor};
         match (*self, *other) {
             (Any, ty) | (ty, Any) => ty,
-            (Tensor(a), Tensor(b)) if a.element == b.element && a.lent == b.lent => a
+            (Tensor(a), Tensor(b)) if a.element == b.element => a
                 .shape
                 .meet(b.shape)
                 .map_or(Bottom, |shape| Tensor(TensorType { shape, ..a })),
@@ -133,15 +127,8 @@ impl fmt::Display for SquinType {
             SquinType::Number(ty) => write!(f, "{ty}"),
             SquinType::Bool => write!(f, "Bool"),
             SquinType::MeasurementResult => write!(f, "MeasurementResult"),
-            SquinType::Tensor(tensor) => {
-                write!(f, "Tensor[{}; {}", tensor.element, tensor.shape)?;
-                if tensor.lent != 0 {
-                    write!(f, "; lent={}", tensor.lent)?;
-                }
-                write!(f, "]")
-            }
+            SquinType::Tensor(tensor) => write!(f, "Tensor[{}; {}]", tensor.element, tensor.shape),
             SquinType::Wire => write!(f, "Wire"),
-            SquinType::Slot => write!(f, "Slot"),
             SquinType::Tuple(tuple) => write!(f, "{tuple}"),
         }
     }

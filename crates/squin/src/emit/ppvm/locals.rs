@@ -51,8 +51,8 @@ impl fmt::Display for Kind {
     }
 }
 
-/// One local slot with its kind.
-pub type Slot = (u32, Kind);
+/// Name one CPU local by its slot number and its kind.
+pub type Local = (u32, Kind);
 
 /// Return the kind of each slot of a value of type `ty`.
 ///

@@ -19,21 +19,3 @@ impl Threads for MeasureRegister {
         smallvec![(self.register, self.register_out)]
     }
 }
-
-impl Threads for Borrow {
-    fn threads(&self) -> Pairs {
-        smallvec![(self.register, self.register_out)]
-    }
-}
-
-impl Threads for Release {
-    fn threads(&self) -> Pairs {
-        smallvec![(self.register, self.register_out)]
-    }
-}
-
-impl Threads for Replace {
-    fn threads(&self) -> Pairs {
-        smallvec![(self.register, self.register_out)]
-    }
-}

@@ -1,7 +1,7 @@
 mod common;
 
 use kirin::prelude::*;
-use squin::{Rule, Violation};
+use squin::Violation;
 
 fn program(body: &str) -> String {
     format!(
@@ -111,33 +111,6 @@ fn outer_values_enter_nested_graphs_as_inputs() {
          yield %answer;",
     );
     assert!(common::check(&text).is_ok(), "{text}");
-}
-
-#[test]
-fn a_borrow_count_cannot_overflow() {
-    let text = "stage @kernel fn @main(Tensor[Wire; ?; lent=4294967295]) -> Tensor[Wire; ?];
-                specialize @kernel fn @main(Tensor[Wire; ?; lent=4294967295]) -> Tensor[Wire; ?] digraph ^main(%r: Tensor[Wire; ?; lent=4294967295]) {
-                  %i = constant 0 -> Int;
-                  %r1, %s, %a = borrow %r, %i -> Tensor[Wire; ?];
-                  free %a;
-                  yield %r1;
-                }";
-    let Err(common::Rejected::Invalid(errors)) = common::check(text) else {
-        panic!("The verifier must reject the borrow count.");
-    };
-    assert!(errors.iter().any(|error| error.rule() == Rule::Type));
-}
-
-#[test]
-fn a_register_cannot_have_more_open_borrows_than_elements() {
-    let text = "stage @kernel fn @main(Tensor[Wire; 2; lent=3]) -> Tensor[Wire; 2; lent=3];
-                specialize @kernel fn @main(Tensor[Wire; 2; lent=3]) -> Tensor[Wire; 2; lent=3] digraph ^main(%r: Tensor[Wire; 2; lent=3]) {
-                  yield %r;
-                }";
-    assert!(matches!(
-        common::check(text),
-        Err(common::Rejected::Invalid(_))
-    ));
 }
 
 #[test]

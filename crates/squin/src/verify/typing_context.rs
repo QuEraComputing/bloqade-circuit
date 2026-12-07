@@ -5,7 +5,7 @@ use kirin::prelude::*;
 use super::TypeCheck;
 use super::program::Program;
 use super::violation::{Report, Violation};
-use crate::ir::types::{Element, Length, SquinType};
+use crate::ir::types::SquinType;
 
 /// Give the type rule of one statement the types of the program, and collect its findings.
 pub(crate) struct Typing<'a, 'r> {
@@ -25,30 +25,14 @@ impl<'a, 'r> Typing<'a, 'r> {
     }
 }
 
-/// Check the bounds that the declared type of `value` must satisfy.
-///
-/// A register lends at most as many elements as it holds. No value has a
-/// tuple type, because a tuple only names the results of a kernel.
+/// Check that the declared type of `value` is no tuple, because a tuple only names the results of a kernel.
 pub(crate) fn validate_type(program: Program<'_>, report: &mut Report, value: SSAValue) {
-    let mut fail = |expected: String| {
+    if let SquinType::Tuple(_) = program.ty(value) {
         report.add(Violation::Type {
             value: program.named(value),
             found: program.ty(value),
-            expected,
-        })
-    };
-    if let SquinType::Tuple(_) = program.ty(value) {
-        fail("a type other than a tuple".into());
-    }
-    if let SquinType::Tensor(tensor) = program.ty(value) {
-        if tensor.element != Element::Wire && tensor.lent != 0 {
-            fail("a classical tensor with zero open borrows".into());
-        }
-        if let Length::Known(length) = tensor.shape.size()
-            && u64::from(tensor.lent) > length
-        {
-            fail(format!("a register with at most {length} open borrows"));
-        }
+            expected: "a type other than a tuple".into(),
+        });
     }
 }
 

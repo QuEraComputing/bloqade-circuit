@@ -1,7 +1,7 @@
 //! Name the qubit that a circuit instruction acts on.
 //!
 //! The address analysis fixes the qubit of most wires, so the emitter pushes
-//! that index as a constant. A wire that a `borrow` lends at an index known
+//! that index as a constant. The cell wire of an update at coordinates known
 //! only at run time has its qubit index in a `u64` slot instead.
 
 use kirin::prelude::*;
@@ -52,7 +52,7 @@ impl PpvmEmitter<'_> {
     /// Let each output wire of `statement` keep the slot of the input wire that it continues.
     ///
     /// A wire with a fixed qubit has no slot, so this only matters for a wire
-    /// that a run-time `borrow` lends.
+    /// that comes from a run-time cell.
     pub(super) fn continue_wires(&mut self, statement: &impl Threads) -> Result<(), PpvmError> {
         for (wire, wire_out) in statement.threads() {
             self.alias(wire_out.into(), wire)?;

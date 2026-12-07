@@ -7,7 +7,7 @@ use kirin::prelude::*;
 
 use super::PpvmEmitter;
 use super::PpvmError;
-use super::locals::Slot;
+use super::locals::Local;
 use crate::analysis::address::Address;
 use crate::ir::query;
 
@@ -54,7 +54,7 @@ impl PpvmEmitter<'_> {
         &mut self,
         arm: DiGraph,
         inputs: &[SSAValue],
-        targets: &[Vec<Slot>],
+        targets: &[Vec<Local>],
     ) -> Result<(), PpvmError> {
         for (port, input) in query::ports(self.program, arm).into_iter().zip(inputs) {
             self.alias(port, *input)?;
@@ -136,14 +136,14 @@ impl PpvmEmitter<'_> {
         &mut self,
         ports: &[SSAValue],
         inputs: &[SSAValue],
-    ) -> Result<Vec<Vec<Slot>>, PpvmError> {
+    ) -> Result<Vec<Vec<Local>>, PpvmError> {
         let slots = self.define_all_carried(ports)?;
         self.copy(inputs, &slots)?;
         Ok(slots)
     }
 
     /// Define the carried slots of each of `values`.
-    fn define_all_carried(&mut self, values: &[SSAValue]) -> Result<Vec<Vec<Slot>>, PpvmError> {
+    fn define_all_carried(&mut self, values: &[SSAValue]) -> Result<Vec<Vec<Local>>, PpvmError> {
         values
             .iter()
             .map(|value| self.define_carried(*value))
@@ -154,7 +154,7 @@ impl PpvmEmitter<'_> {
     ///
     /// `slots` can be longer than `results`, because a loop graph has
     /// captures after its edge ports, and only the edge ports carry results.
-    fn set_all(&mut self, results: &[SSAValue], slots: Vec<Vec<Slot>>) -> Result<(), PpvmError> {
+    fn set_all(&mut self, results: &[SSAValue], slots: Vec<Vec<Local>>) -> Result<(), PpvmError> {
         for (result, slots) in results.iter().zip(slots) {
             if !slots.is_empty() {
                 self.set(*result, slots)?;

@@ -2,8 +2,7 @@
 
 use super::{TypeCheck, Typed};
 use crate::ir::dialects::register::{
-    AllocRegister, Borrow, FreeRegister, Join, LengthOf, MeasureRegister, Pack, RegisterOp,
-    Release, Replace, Split,
+    AllocRegister, FreeRegister, Join, LengthOf, MeasureRegister, Pack, RegisterOp, Split,
 };
 use crate::ir::types::{Element, Length, SquinType};
 use kirin_arith::ArithType;
@@ -16,15 +15,12 @@ delegate!(RegisterOp {
     Join,
     LengthOf,
     MeasureRegister,
-    Borrow,
-    Release,
-    Replace,
 });
 
 impl Typed for AllocRegister {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         typing.expect(self.size, SquinType::Number(ArithType::I64));
-        typing.whole(self.register);
+        typing.register(self.register);
         if let (Some(size), Some(tensor)) = (
             typing.integer_constant(self.size),
             typing.ty(self.register.into()).as_tensor(),
@@ -37,14 +33,14 @@ impl Typed for AllocRegister {
 
 impl Typed for FreeRegister {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.whole(self.register);
+        typing.register(self.register);
     }
 }
 
 impl Typed for Pack {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         typing.each(self.wires.iter().copied(), SquinType::Wire);
-        typing.whole(self.register);
+        typing.register(self.register);
         if let Some(tensor) = typing.ty(self.register.into()).as_tensor()
             && !tensor.shape.accepts_size(self.wires.len() as u64)
         {
@@ -58,10 +54,10 @@ impl Typed for Pack {
 
 impl Typed for Split {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.whole(self.register);
+        typing.register(self.register);
         typing.expect(self.index, SquinType::Number(ArithType::I64));
-        typing.whole(self.before);
-        typing.whole(self.after);
+        typing.register(self.before);
+        typing.register(self.after);
         if let (Some(source), Some(index)) = (
             typing.ty(self.register).as_tensor(),
             typing.integer_constant(self.index),
@@ -86,9 +82,9 @@ impl Typed for Split {
 
 impl Typed for Join {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.whole(self.first);
-        typing.whole(self.second);
-        typing.whole(self.register);
+        typing.register(self.first);
+        typing.register(self.second);
+        typing.register(self.register);
         let inputs = [self.first, self.second].map(|input| {
             typing
                 .ty(input)
@@ -116,54 +112,11 @@ impl Typed for LengthOf {
 
 impl Typed for MeasureRegister {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.whole(self.register);
+        typing.register(self.register);
         typing.exact(self.register_out, typing.ty(self.register));
-        if let Some((shape, _)) = typing.register(self.register) {
+        if let Some(shape) = typing.register(self.register) {
             let element = Element::MeasurementResult;
             typing.exact(self.results, SquinType::tensor(element, shape));
         }
-    }
-}
-
-impl Typed for Borrow {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.index, SquinType::Number(ArithType::I64));
-        typing.expect(self.slot, SquinType::Slot);
-        typing.expect(self.wire, SquinType::Wire);
-        if let Some((shape, lent)) = typing.register(self.register) {
-            let Some(lent) = lent.checked_add(1) else {
-                typing.fail(
-                    self.register,
-                    "a register with fewer than 4294967295 open borrows",
-                );
-                return;
-            };
-            typing.exact(self.register_out, SquinType::wire_tensor(shape, lent));
-        }
-    }
-}
-
-impl Typed for Release {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.slot, SquinType::Slot);
-        typing.expect(self.wire, SquinType::Wire);
-        match typing.register(self.register) {
-            Some((_, 0)) => typing.fail(self.register, "a register with an empty element"),
-            Some((shape, lent)) => {
-                let lent = lent - 1;
-                typing.exact(self.register_out, SquinType::wire_tensor(shape, lent));
-            }
-            None => {}
-        }
-    }
-}
-
-impl Typed for Replace {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.whole(self.register);
-        typing.expect(self.index, SquinType::Number(ArithType::I64));
-        typing.expect(self.wire, SquinType::Wire);
-        typing.exact(self.register_out, typing.ty(self.register));
-        typing.expect(self.wire_out, SquinType::Wire);
     }
 }

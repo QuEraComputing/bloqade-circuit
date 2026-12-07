@@ -5,16 +5,16 @@ use kirin_interpreter::Env;
 
 use super::PpvmEmitter;
 use super::PpvmError;
-use super::locals::{Kind, Slot, kinds};
+use super::locals::{Kind, Local, kinds};
 use crate::ir::types::SquinType;
 
 impl PpvmEmitter<'_> {
     /// Give `value` new slots for its type, and return them.
     ///
     /// The result is empty for a quantum value, which has no slot.
-    pub(super) fn define(&mut self, value: SSAValue) -> Result<Vec<Slot>, PpvmError> {
+    pub(super) fn define(&mut self, value: SSAValue) -> Result<Vec<Local>, PpvmError> {
         let ty = *value.expect_info(self.program).ty();
-        let slots: Vec<Slot> = kinds(ty)
+        let slots: Vec<Local> = kinds(ty)
             .into_iter()
             .map(|kind| self.fresh_slot(kind))
             .collect();
@@ -30,7 +30,7 @@ impl PpvmEmitter<'_> {
     /// address analysis does not know gets one `u64` slot for its qubit index,
     /// because that index can differ from run to run. A wire with a known
     /// qubit needs no slot.
-    pub(super) fn define_carried(&mut self, value: SSAValue) -> Result<Vec<Slot>, PpvmError> {
+    pub(super) fn define_carried(&mut self, value: SSAValue) -> Result<Vec<Local>, PpvmError> {
         let ty = *value.expect_info(self.program).ty();
         if ty != SquinType::Wire || self.qubits.index(value).is_ok() {
             return self.define(value);
@@ -51,18 +51,18 @@ impl PpvmEmitter<'_> {
     }
 
     /// Reserve one new slot of kind `kind` that no SSA value owns yet.
-    pub(super) fn fresh_slot(&mut self, kind: Kind) -> Slot {
+    pub(super) fn fresh_slot(&mut self, kind: Kind) -> Local {
         self.slots += 1;
         (self.slots - 1, kind)
     }
 
     /// Return the slots of the classical `value`.
-    pub(super) fn slots_of(&self, value: SSAValue) -> Result<Vec<Slot>, PpvmError> {
+    pub(super) fn slots_of(&self, value: SSAValue) -> Result<Vec<Local>, PpvmError> {
         self.env_read(self.index, value)
     }
 
     /// Let `value` use `slots`.
-    pub(super) fn set(&mut self, value: SSAValue, slots: Vec<Slot>) -> Result<(), PpvmError> {
+    pub(super) fn set(&mut self, value: SSAValue, slots: Vec<Local>) -> Result<(), PpvmError> {
         self.env_write(self.index, value, slots)
     }
 
@@ -85,7 +85,7 @@ impl PpvmEmitter<'_> {
     }
 
     /// Pop the top of the stack into `slots`.
-    pub(super) fn store_into(&mut self, slots: &[Slot]) {
+    pub(super) fn store_into(&mut self, slots: &[Local]) {
         for (slot, kind) in slots.iter().rev() {
             self.line(format!("cpu::cpu.store {kind}, {slot}"));
         }
@@ -129,7 +129,7 @@ impl PpvmEmitter<'_> {
     pub(super) fn copy(
         &mut self,
         sources: &[SSAValue],
-        targets: &[Vec<Slot>],
+        targets: &[Vec<Local>],
     ) -> Result<(), PpvmError> {
         let mut stored = Vec::new();
         for (source, target) in sources.iter().zip(targets) {

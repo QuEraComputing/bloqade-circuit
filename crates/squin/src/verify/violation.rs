@@ -14,7 +14,7 @@ pub enum Rule {
     Scope,
     /// A statement has an operand or a result of the wrong type.
     Type,
-    /// A wire, a register or a slot has a number of uses other than one.
+    /// A wire or a register has a number of uses other than one.
     SingleUse,
     /// A capture holds a linear value, or a kernel graph has a capture.
     Capture,

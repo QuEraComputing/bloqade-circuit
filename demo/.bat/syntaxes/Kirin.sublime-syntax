@@ -20,7 +20,7 @@ contexts:
       scope: keyword.control.kirin
     - match: '\b(x|y|z|h|s|s_dag|t|t_dag|sqrt_x|sqrt_x_dag|sqrt_y|sqrt_y_dag|rx|ry|rz|u3|cx|cy|cz)\b'
       scope: support.function.gate.kirin
-    - match: '\b(alloc|free|measure|reset|alloc_register|free_register|measure_register|borrow|release|replace|tensor\.(new|get|set|len|offset|update)|depolarize2|depolarize|pauli_channel2|pauli_channel|qubit_loss|qubit_leakage|correlated_loss|is_zero|is_one|is_lost)\b'
+    - match: '\b(alloc|free|measure|reset|alloc_register|free_register|measure_register|tensor\.(new|get|set|len|offset|update)|depolarize2|depolarize|pauli_channel2|pauli_channel|qubit_loss|qubit_leakage|correlated_loss|is_zero|is_one|is_lost)\b'
       scope: entity.name.function.quantum.kirin
     - match: '\b(constant|add|sub|mul|div|rem|neg|eq|ne|lt|le|gt|ge|and|or|xor|not)\b'
       scope: keyword.operator.word.kirin

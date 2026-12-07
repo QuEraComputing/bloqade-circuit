@@ -1,4 +1,4 @@
-//! Write the qubit statements: allocation, release, measurement and reset.
+//! Write the qubit statements: allocation, freeing, measurement and reset.
 
 use kirin_interpreter::dialect::Interpretable;
 
@@ -15,7 +15,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Alloc {
 /// Return the qubit index of the wire to the pool.
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Free {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        Ok(emitter.qubits.release(self.wire)?)
+        Ok(emitter.qubits.free(self.wire)?)
     }
 }
 

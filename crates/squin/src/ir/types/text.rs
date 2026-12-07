@@ -18,15 +18,6 @@ impl<'t> HasParser<'t> for SquinType {
     where
         I: TokenInput<'t>,
     {
-        let count = select! { Token::Int(text) => text };
-        let lent = just(Token::Semicolon)
-            .ignore_then(just(Token::Identifier("lent")))
-            .ignore_then(just(Token::Equal))
-            .ignore_then(count)
-            .try_map(|text: &str, span| {
-                text.parse::<u32>()
-                    .map_err(|_| Rich::custom(span, "a lent count is a nonnegative integer"))
-            });
         let open = just(Token::LBracket);
         let close = just(Token::RBracket);
 
@@ -38,7 +29,6 @@ impl<'t> HasParser<'t> for SquinType {
             Token::Identifier("Bool") => SquinType::Bool,
             Token::Identifier("MeasurementResult") => SquinType::MeasurementResult,
             Token::Identifier("Wire") => SquinType::Wire,
-            Token::Identifier("Slot") => SquinType::Slot,
         };
         let element = ArithType::parser()
             .map(Element::Number)
@@ -56,19 +46,9 @@ impl<'t> HasParser<'t> for SquinType {
                 element
                     .then_ignore(just(Token::Semicolon))
                     .then(shape)
-                    .then(lent.or_not())
                     .delimited_by(open, close),
             )
-            .try_map(|((element, shape), lent), span| {
-                if lent.is_some() && element != Element::Wire {
-                    return Err(Rich::custom(span, "Only wire tensors can lend an element."));
-                }
-                Ok(SquinType::Tensor(TensorType {
-                    element,
-                    shape,
-                    lent: lent.unwrap_or(0),
-                }))
-            });
+            .map(|(element, shape)| SquinType::Tensor(TensorType { element, shape }));
         let number = ArithType::parser().map(SquinType::Number);
         let single = choice((number, scalar, tensor));
         // A tuple holds no tuple, so its elements use the parser of a single type.

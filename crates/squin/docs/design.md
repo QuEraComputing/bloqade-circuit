@@ -18,8 +18,7 @@ A linear value has exactly one use in each graph. A classical value has any numb
 | Type | Kind | Rule |
 |---|---|---|
 | `Wire` | linear | one use in each graph |
-| `Tensor[Wire; 2, 3; lent=k]` | linear | `k` elements are on loan |
-| `Slot` | linear | from `borrow`, consumed by `release` |
+| `Tensor[Wire; 2, 3]` | linear | `tensor.update` reaches its elements |
 | `Int`, `Float`, `Bool`, `MeasurementResult` | classical | any number of uses |
 | `Tensor[Bool; 6]`, `Tensor[MeasurementResult; 2, 3]` | classical | immutable |
 | `(Wire, MeasurementResult)` | signatures only | one value for each element |
@@ -67,7 +66,7 @@ pub enum Squin {
 | `control` | `if`, `for`, `while` |
 | `qubit` | `alloc`, `free`, `measure`, `reset` |
 | `gate` | `x`, `y`, `z`, `h`, `s`, `t`, `sqrt_x`, `sqrt_y` and their adjoints, `rx`, `ry`, `rz`, `u3`, `phased_xz`, `cx`, `cy`, `cz`, `swap`, `ccz` |
-| `register` | `alloc_register`, `free_register`, `measure_register`, `borrow`, `release`, `replace`, `pack`, `split`, `join`, `length` |
+| `register` | `alloc_register`, `free_register`, `measure_register`, `pack`, `split`, `join`, `length` |
 | `tensor` | `tensor.new`, `tensor.get`, `tensor.set`, `tensor.len`, `tensor.offset`, `tensor.update` |
 | `measurement` | `is_zero`, `is_one`, `is_lost` |
 | `noise` | `depolarize`, `depolarize2`, `pauli_channel`, `pauli_channel2`, `qubit_loss`, `qubit_leakage`, `correlated_loss` |
@@ -287,4 +286,4 @@ cpu::cpu.cond_br @l1, @l0
 ## 12. Alternatives and limits
 
 - **Alternatives:** a CFG of blocks with `circuit` regions, qubit references that gates change in place, and a record token that orders measurements. Each one adds a boundary or a hidden order that the graph form avoids.
-- **Limits:** a wire tensor has two forms of element access: `tensor.update` for a scoped update at compile-time coordinates, and `borrow` with `release` for an element at a run-time index. `alloc_register` takes a size that its result type already gives. ppvm needs a kernel without calls, and it records independent measurements in the node order of the graph.
+- **Limits:** a wire tensor has one form of element access, `tensor.update`. An update of two or more wire cells needs constant coordinates, and a one-cell update at run-time coordinates must yield its own qubit back to the cell. `alloc_register` takes a size that its result type already gives. ppvm needs a kernel without calls, and it records independent measurements in the node order of the graph.

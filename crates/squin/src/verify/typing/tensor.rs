@@ -21,9 +21,7 @@ delegate!(TensorOp {
 /// Return the element type of the classical tensor `value`, and record a violation if `value` is no such tensor.
 fn element<C: TypeCheck>(typing: &mut C, value: SSAValue) -> Option<Element> {
     match typing.ty(value) {
-        SquinType::Tensor(TensorType {
-            element, lent: 0, ..
-        }) if !element.ty().is_linear() => Some(element),
+        SquinType::Tensor(TensorType { element, .. }) if !element.ty().is_linear() => Some(element),
         _ => {
             typing.fail(value, "a classical tensor");
             None
@@ -95,9 +93,6 @@ impl Typed for TensorUpdate {
         let Some(tensor) = ty.as_tensor() else {
             return typing.fail(self.tensor, "a tensor");
         };
-        if tensor.lent != 0 {
-            typing.fail(self.tensor, "a tensor with all its elements in place");
-        }
         let shape = self.shape;
         if shape != tensor.shape || shape.index_limit().is_none() {
             typing.fail(

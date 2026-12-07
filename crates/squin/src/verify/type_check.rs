@@ -96,25 +96,14 @@ pub trait TypeCheck {
         }
     }
 
-    /// Require `value` to be a register with every element in place.
-    fn whole(&mut self, value: impl Into<SSAValue>) {
-        let value = value.into();
-        if let Some((_, lent)) = self.register(value)
-            && lent != 0
-        {
-            self.fail(value, "a wire tensor with all its elements in place");
-        }
-    }
-
-    /// Return the length and the lent count of `value` if it is a register.
-    fn register(&mut self, value: impl Into<SSAValue>) -> Option<(Shape, u32)> {
+    /// Return the shape of `value`, and record a violation if `value` is no register.
+    fn register(&mut self, value: impl Into<SSAValue>) -> Option<Shape> {
         let value = value.into();
         match self.ty(value) {
             SquinType::Tensor(TensorType {
                 element: Element::Wire,
                 shape,
-                lent,
-            }) => Some((shape, lent)),
+            }) => Some(shape),
             _ => {
                 self.fail(value, "a register");
                 None

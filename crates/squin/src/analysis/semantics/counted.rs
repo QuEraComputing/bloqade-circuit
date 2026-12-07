@@ -3,7 +3,7 @@
 //! The frame follows Kirin's `AbstractScfForFrame`. After each run, the frame
 //! joins the entry facts of the next run into the entry facts of the runs
 //! before. The index is a constant on the first run and `Top` from the second
-//! run on, so a borrow at the loop index has no fixed qubit. The frame stops
+//! run on, so an update at the loop index has no fixed qubit. The frame stops
 //! when the entry facts stop changing.
 
 use std::marker::PhantomData;

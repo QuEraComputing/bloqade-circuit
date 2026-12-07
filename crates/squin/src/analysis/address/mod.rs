@@ -2,14 +2,14 @@
 //!
 //! The analysis runs Kirin's sparse forward engine over one function with the
 //! `Address` domain. `alloc` names a fresh qubit by its statement, a gate passes
-//! the qubit of each input wire to its output wire, and a `borrow` at a known
-//! index takes the qubit of that register element. Integer constants and
+//! the qubit of each input wire to its output wire, and a `tensor.update` at
+//! known coordinates takes the qubit of that register element. Integer constants and
 //! arithmetic on them stay known, so a computed index such as `add %i, %one`
 //! still selects one element.
 //!
 //! An emitter for a target with fixed qubit numbers, such as ppvm, reads the
-//! facts. A wire whose fact is `Top` has no fixed qubit, for example after a
-//! `borrow` at a loop index.
+//! facts. A wire whose fact is `Top` has no fixed qubit, for example the cell
+//! of an update at a loop index.
 
 mod bitwise;
 mod classical;

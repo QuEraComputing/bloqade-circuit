@@ -35,7 +35,7 @@ fn kirin_word(word: &str) -> String {
         "cy",
         "cz",
     ];
-    const QUANTUM: [&str; 25] = [
+    const QUANTUM: [&str; 23] = [
         "alloc",
         "free",
         "measure",
@@ -43,8 +43,6 @@ fn kirin_word(word: &str) -> String {
         "alloc_register",
         "free_register",
         "measure_register",
-        "borrow",
-        "release",
         "is_zero",
         "is_one",
         "is_lost",

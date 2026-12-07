@@ -5,8 +5,7 @@ This crate defines squin as a Kirin Rust language with linear wires and register
 A `Wire` names one qubit at one point in the program.
 Each statement consumes its input wires and returns their next values.
 A register is a tensor of wires, such as `Tensor[Wire; N]`.
-`borrow` lends one element to a wire and returns a `Slot` token, and `release` consumes the token to put the wire back.
-`replace` is the statement that moves a qubit to a new register position.
+`tensor.update` is the one way to reach an element of a register: it runs a graph on the selected elements and writes each yield back.
 
 Every body is a dataflow graph, Kirin's `DiGraph`.
 A kernel is one graph, and its yield is the return value.
@@ -71,11 +70,13 @@ Kirin's `kirin-bitwise` dialect gives `and`, `or`, `xor` and `not` on `Bool` and
 
 A `Tensor[T; 2, 3]` holds two rows of three elements of type `T`. The last axis varies fastest. An axis can have unknown length, written `?`.
 
-A tensor of numbers, Boolean values or measurement results supports repeated reads. `tensor.new` takes its elements in row-major order. `tensor.get` and `tensor.set` take a flat index. `tensor.len` returns the total number of elements. A wire tensor uses `pack` or `alloc_register` for construction and `borrow` and `release` for access. Measuring the whole tensor preserves its shape.
+A tensor of numbers, Boolean values or measurement results supports repeated reads. `tensor.new` takes its elements in row-major order. `tensor.get` and `tensor.set` take a flat index. `tensor.len` returns the total number of elements. A wire tensor uses `pack` or `alloc_register` for construction and `tensor.update` for element access. Measuring the whole tensor preserves its shape.
 
 `tensor.update` runs a nested graph on selected elements of a tensor. Write one coordinate tuple per cell, such as `[(%row0, %col2), (%row1, %col0)]`. The tensor type supplies the dimensions. Each graph port receives one selected element in tuple order. Each yield replaces that cell in the result. Extra operands in parentheses after the cells become the edge ports after the cell ports, so a body can use an outside wire such as an ancilla. Each yield after the cell yields becomes an extra result after the tensor result: `%r1, %anc1 = tensor.update %r [(%i)] (%anc) do ... -> Tensor[Wire; 3], Wire;`. Coordinates must fit their axes and select distinct cells. An update of two or more wire cells needs constant coordinates, because the compiler cannot prove that two run-time cells differ. A one-cell update can use run-time coordinates, such as a loop index. ppvm then reads the qubit index of the cell from a register table, and the body must yield that qubit back to the cell. The Bell circuit in `tests/kernels/grid_pair.kirin` selects cells `(0, 2)` and `(1, 0)` from a two by three tensor.
 
-`tensor.offset (2, 3) (%row, %column)` converts coordinates to a flat index for either kind of tensor. The instruction takes one integer per axis and requires known axis lengths. An out-of-bounds coordinate gives the element count, which lies past the last valid index. The example in [tensor.kirin](tests/kernels/tensor.kirin) flips the wire at row 1, column 0.
+The example in [tensor.kirin](tests/kernels/tensor.kirin) flips the wire at row 1, column 0 through a one-cell update.
+
+`tensor.offset (2, 3) (%row, %column)` converts coordinates to a flat index, which `tensor.get` and `tensor.set` read on a classical tensor. The instruction takes one integer per axis and requires known axis lengths. An out-of-bounds coordinate gives the element count, which lies past the last valid index.
 
 Rust builders use `TensorType<T>` for the shape and element type. Squin uses `Element` for its scalar elements. A wire tensor is linear, so each graph must consume it once.
 
@@ -214,12 +215,12 @@ Kirin's own dialects supply the rules for constants, arithmetic, comparisons and
 The engine enters a kernel graph through its call.
 An `if` pushes a `BranchFrame`, a `for` pushes a `CountedFrame`, and a `while` pushes a `WhileFrame`, and each frame runs graph frames.
 The `CountedFrame` joins the entry facts of each new run into the entry facts of the runs before, until they stop changing.
-The index is a constant on the first run and `Top` after it, so a borrow at the loop index has no fixed qubit.
+The index is a constant on the first run and `Top` after it, so the cell of an update at the loop index has no fixed qubit.
 
 `analysis::address` finds the qubit that each wire carries.
 `address::analyze(&program, "kernel", "main")` returns an `Addresses` value, and `addresses.of(value)` returns the fact of one SSA value.
 A qubit is named by the statement that allocates it and its position there, so a rerun of the statement gives the same name.
-A `borrow` gives its slot the index of the element, and the matching `release` puts the returned qubit at that index, so a release into another slot moves the qubit. At an index known only at run time, ppvm rejects a release of a wire that another slot lent.
+A `tensor.update` gives each port the qubit of its cell and puts the qubit of each yield back at that cell, so a yield in another order moves the qubits. At coordinates known only at run time, ppvm rejects a body that yields another wire to its cell.
 
 ## Emission
 
@@ -236,13 +237,13 @@ A squin angle is in turns and ppvm reads radians, so the emitter multiplies each
 An `if`, a `for` and a `while` become CPU labels and branches, so a program can branch on a measurement and loop until success.
 ppvm has no `cy`, so the emitter writes `s_adj`, `cnot` and `s` on the target.
 An allocation in a loop resets its qubit, because the index holds the state of the previous run.
-A `borrow` at an index known only at run time, such as a loop index, reads its qubit index from a register table.
+A one-cell `tensor.update` at coordinates known only at run time, such as a loop index, reads the qubit index of its cell from a register table.
 Each statement marks its first instruction with a `//` comment that shows the statement on one line, with nested graphs as `{...}`.
 With the cargo feature `ppvm`, `emit::ppvm::bytecode` turns the text into `.ssb` bytecode through ppvm's own encoder.
 
 `emit::dot::emit` draws a kernel as a Graphviz `digraph`, with one nested box for each nested graph.
 `View::Simple` draws the gates, the allocations, the measurements and the boxes.
-It folds constants and classical expressions into the labels, such as `rz(0.25)` and `if m = 1`, and it shows a borrowed element as `h r[i]`.
+It folds constants and classical expressions into the labels, such as `rz(0.25)` and `if m = 1`, and it shows an updated element as `h r[i]`.
 `View::Full` draws every statement, port and yield, and it labels each edge with the SSA name of its value.
 A wire is blue, a register is purple, and a classical value is gray.
 The emitter skips the verifier, so it also draws a program that breaks a rule.
@@ -274,13 +275,13 @@ The format starts with the name, so the text of every gate stays its keyword.
 `verify` reports each `Violation` with its `Rule`. Each rule reads one graph at a time.
 
 - `Scope`: a graph reads only its ports, its captures and the results of its own nodes, and its nodes read each other in no cycle. The verifier checks this rule before the others.
-- `Type`: each operand and result has the type that its statement needs. A statement on a whole register needs `lent=0`, and a loop graph yields each register with the `lent` count that it received. A loop has one result for each edge port that its graph carries.
-- `SingleUse`: each wire, register and slot of a graph has exactly one use in that graph.
+- `Type`: each operand and result has the type that its statement needs. An update of two or more wire cells needs constant coordinates. A loop has one result for each edge port that its graph carries.
+- `SingleUse`: each wire and register of a graph has exactly one use in that graph.
 - `Capture`: a capture holds a classical value, and the kernel graph has no capture.
 - `Call`: `verify::calls` reports recursion and calls whose name identifies zero or several live kernel specializations. It reports a wrong argument or result as `Type` or `Arity`.
 
 The verifier checks linear values only by their use count.
-It does not follow a qubit through a loop or a register, so borrow checking is left to Kirin.
+It does not follow a qubit through a loop or a register.
 Float literals must have finite values.
 
 ## Build

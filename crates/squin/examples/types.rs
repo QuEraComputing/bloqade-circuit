@@ -19,11 +19,9 @@ fn main() {
     assert_eq!(two.meet(&three), SquinType::Bottom);
     println!("The meet of {two} and {three} is {}.", two.meet(&three));
 
-    let borrowed = SquinType::wire_tensor(Length::Known(2), 1);
-    assert!(!borrowed.is_subseteq(&two));
-    let text = borrowed.to_string();
-    assert_eq!(parse_ast::<SquinType>(&text).unwrap(), borrowed);
-    println!("A register with one open borrow has type {text}.");
+    let text = three.to_string();
+    assert_eq!(parse_ast::<SquinType>(&text).unwrap(), three);
+    println!("A register of three qubits has type {text}.");
 
     let angle = Scalar::from(0.25);
     assert_eq!(angle.type_of(), SquinType::Number(ArithType::F64));

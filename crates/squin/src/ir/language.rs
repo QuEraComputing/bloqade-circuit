@@ -42,10 +42,7 @@ pub enum Squin {
         register::Split,
         register::Join,
         register::LengthOf,
-        register::MeasureRegister,
-        register::Borrow,
-        register::Release,
-        register::Replace
+        register::MeasureRegister
     ))]
     Register(RegisterOp),
     #[wraps(lift_project_from(

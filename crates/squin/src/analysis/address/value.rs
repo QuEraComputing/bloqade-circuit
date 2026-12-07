@@ -94,30 +94,8 @@ impl QuantumValue for Address {
         }
     }
 
-    fn replaced(register: &Self, index: &Self, wire: Self) -> (Self, Self) {
-        match (Address::position(register, index), wire) {
-            (Some((mut qubits, position)), Address::Wire(qubit)) => {
-                let old = std::mem::replace(&mut qubits[position], qubit);
-                (Address::Register(qubits), Address::Wire(old))
-            }
-            (Some((qubits, position)), _) => (Address::Top, Address::Wire(qubits[position])),
-            (None, _) => (Address::Top, Address::Top),
-        }
-    }
-
     fn updated(register: &Self, index: &Self, value: Self) -> Self {
         match (Address::position(register, index), value) {
-            (Some((mut qubits, position)), Address::Wire(qubit)) => {
-                qubits[position] = qubit;
-                Address::Register(qubits)
-            }
-            (Some(_), _) => Address::Top,
-            (None, _) => register.clone(),
-        }
-    }
-
-    fn released(register: &Self, slot: &Self, wire: Self) -> Self {
-        match (Address::position(register, slot), wire) {
             (Some((mut qubits, position)), Address::Wire(qubit)) => {
                 qubits[position] = qubit;
                 Address::Register(qubits)

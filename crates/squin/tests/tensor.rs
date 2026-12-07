@@ -19,12 +19,6 @@ fn the_shape_determines_offsets_and_the_element_determines_ownership() {
         assert_eq!(parse_ast::<SquinType>(&ty.to_string()).unwrap(), ty);
         assert_eq!(ty.is_linear(), element.ty().is_linear());
     }
-    let register = parse_ast::<SquinType>("Tensor[Wire; ?; lent=1]").unwrap();
-    assert_eq!(
-        register,
-        parse_ast::<SquinType>("Tensor[Wire; ?; lent=1]").unwrap()
-    );
-    assert!(parse_ast::<SquinType>("Tensor[Bool; 2, 3; lent=1]").is_err());
     assert!(Shape::new(&[Known(u64::MAX), Known(2)]).is_err());
     let empty = Shape::new(&[Known(u64::MAX), Known(u64::MAX), Known(0)]).unwrap();
     assert_eq!(empty.offset(&[1, 1, 0]), None);

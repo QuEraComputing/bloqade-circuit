@@ -13,7 +13,7 @@ This extension highlights Kirin IR text, such as the squin kernels in `.kirin` f
 | Structure keyword | `stage`, `specialize`, `digraph`, `capture` | `keyword.other.structure` |
 | Control keyword | `yield`, `if`, `for`, `while` | `keyword.control` |
 | Gate | `h`, `cx`, `rz` | `support.function.gate` |
-| Qubit statement | `alloc`, `measure`, `borrow`, `is_one` | `support.function.quantum` |
+| Qubit statement | `alloc`, `measure`, `tensor.update`, `is_one` | `support.function.quantum` |
 | Classical statement | `constant`, `add`, `lt`, `xor` | `keyword.operator.word` |
 | Type | `Wire`, `MeasurementResult`, `i64` | `storage.type` |
 | Number | `0.25`, `0x1F` | `constant.numeric` |

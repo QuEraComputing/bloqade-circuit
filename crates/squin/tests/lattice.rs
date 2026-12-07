@@ -15,7 +15,6 @@ fn samples() -> Vec<SquinType> {
         SquinType::Bool,
         SquinType::MeasurementResult,
         SquinType::Wire,
-        SquinType::Slot,
     ];
     types.extend(
         [
@@ -43,7 +42,6 @@ fn samples() -> Vec<SquinType> {
             types.push(SquinType::tensor(element, len));
         }
         types.push(SquinType::register(len));
-        types.push(SquinType::wire_tensor(len, 1));
     }
     types
 }
@@ -75,14 +73,6 @@ fn join_and_meet_are_associative() {
 }
 
 #[test]
-fn registers_with_different_lent_counts_are_unrelated() {
-    let whole = SquinType::register(Length::Known(2));
-    let lent = SquinType::wire_tensor(Length::Known(2), 1);
-    assert_eq!(whole.join(&lent), SquinType::Any);
-    assert_eq!(whole.meet(&lent), SquinType::Bottom);
-}
-
-#[test]
 fn each_type_prints_to_text_that_parses_to_the_same_type() {
     for ty in samples() {
         let text = ty.to_string();
@@ -91,13 +81,11 @@ fn each_type_prints_to_text_that_parses_to_the_same_type() {
 }
 
 #[test]
-fn a_register_type_prints_its_lent_count_only_if_it_is_positive() {
+fn a_register_type_prints_its_element_and_shape() {
     assert_eq!(
         SquinType::register(Length::Any).to_string(),
         "Tensor[Wire; ?]"
     );
-    let lent = SquinType::wire_tensor(Length::Known(3), 2);
-    assert_eq!(lent.to_string(), "Tensor[Wire; 3; lent=2]");
 }
 
 #[test]

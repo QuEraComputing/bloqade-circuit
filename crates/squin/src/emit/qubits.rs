@@ -118,7 +118,7 @@ impl<'a> Qubits<'a> {
     }
 
     /// Return the index of each qubit of the wire or register `value` to the free list.
-    pub(super) fn release(&mut self, value: SSAValue) -> Result<(), UnknownQubit> {
+    pub(super) fn free(&mut self, value: SSAValue) -> Result<(), UnknownQubit> {
         let indices = self.indices_of(value)?;
         self.freed.extend(indices);
         Ok(())

@@ -1,8 +1,8 @@
 //! Define squin, a quantum circuit language with linear wires and registers.
 //!
 //! A `Wire` names one qubit at one point in the program. Each statement
-//! consumes its input wires and returns their next values. A `Register` holds
-//! an array of qubits, and `borrow` lends one of them to a wire.
+//! consumes its input wires and returns their next values. A register holds
+//! a tensor of qubits, and `tensor.update` runs a graph on selected elements.
 //!
 //! Every body is a dataflow graph. A kernel is one graph, and `if`, `for`
 //! and `while` each own graphs. A measurement returns its wire and a
