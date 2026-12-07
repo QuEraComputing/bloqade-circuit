@@ -1,13 +1,14 @@
-//! Check the use count of wires and registers, and the borrow and release of register elements.
+//! Check the use count of wires and registers, and the tensor updates of register elements.
 
 use super::*;
 
 #[test]
-fn a_borrow_with_its_release_passes() {
+fn a_one_cell_update_passes() {
     let body = with_register(
-        "%r1, %s, %a0 = borrow %r0, %i -> Tensor[Wire; 2; lent=1];
-         %a1 = h %a0;
-         %r2 = release %r1, %s, %a1 -> Tensor[Wire; 2];
+        "%r2 = tensor.update %r0 [(%i)] do digraph ^cell(%a0: Wire) {
+           %a1 = h %a0;
+           yield %a1;
+         } -> Tensor[Wire; 2];
          free_register %r2;",
     );
     assert_eq!(violations("", &body), []);
@@ -49,11 +50,15 @@ fn a_whole_register_statement_on_a_lent_register_fails() {
 }
 
 #[test]
-fn a_replace_moves_a_qubit_to_a_new_position() {
+fn an_update_moves_a_qubit_to_a_new_position() {
     let body = with_register(
         "%a = alloc;
-         %r1, %b = replace %r0, %i, %a -> Tensor[Wire; 2];
-         %r2, %c = replace %r1, %j, %b -> Tensor[Wire; 2];
+         %r1, %b = tensor.update %r0 [(%i)] (%a) do digraph ^first(%x: Wire, %y: Wire) {
+           yield %y, %x;
+         } -> Tensor[Wire; 2], Wire;
+         %r2, %c = tensor.update %r1 [(%j)] (%b) do digraph ^second(%x: Wire, %y: Wire) {
+           yield %y, %x;
+         } -> Tensor[Wire; 2], Wire;
          free %c;
          free_register %r2;",
     );

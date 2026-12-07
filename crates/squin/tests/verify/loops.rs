@@ -3,12 +3,13 @@
 use super::*;
 
 #[test]
-fn a_loop_that_borrows_and_releases_each_element_passes() {
+fn a_loop_that_updates_each_element_passes() {
     let body = with_register(
         "%r3 = for %i..%n step %j (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 2]) {
-           %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 2; lent=1];
-           %a1 = h %a0;
-           %r2 = release %r1, %s, %a1 -> Tensor[Wire; 2];
+           %r2 = tensor.update %r [(%k)] do digraph ^cell(%a0: Wire) {
+             %a1 = h %a0;
+             yield %a1;
+           } -> Tensor[Wire; 2];
            yield %r2;
          } -> Tensor[Wire; 2];
          free_register %r3;",

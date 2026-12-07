@@ -24,7 +24,7 @@ fn an_if_with_an_unknown_condition_keeps_a_qubit_that_both_arms_yield() {
 }
 
 #[test]
-fn a_borrow_at_a_loop_index_has_no_fixed_qubit() {
+fn a_cell_at_a_loop_index_has_no_fixed_qubit() {
     let pipeline = program(
         "",
         "%n = constant 3 -> Int;
@@ -32,9 +32,10 @@ fn a_borrow_at_a_loop_index_has_no_fixed_qubit() {
          %one = constant 1 -> Int;
          %r0 = alloc_register %n -> Tensor[Wire; 3];
          %r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
-           %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 3; lent=1];
-           %a1 = h %a0;
-           %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
+           %r2 = tensor.update %r [(%k)] do digraph ^cell(%a0: Wire) {
+             %a1 = h %a0;
+             yield %a1;
+           } -> Tensor[Wire; 3];
            yield %r2;
          } -> Tensor[Wire; 3];
          free_register %r3;",
@@ -46,7 +47,7 @@ fn a_borrow_at_a_loop_index_has_no_fixed_qubit() {
     assert_eq!(a1, Address::Top);
     assert_eq!(
         r3, r0,
-        "a borrow and its release leave the register unchanged"
+        "a one-cell update that yields its own qubit leaves the register unchanged"
     );
 }
 

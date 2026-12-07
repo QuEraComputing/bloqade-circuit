@@ -5,10 +5,10 @@ specialize @kernel fn @main() -> Tensor[MeasurementResult; 2, 3] digraph ^main()
   %row = constant 1 -> Int;
   %col = constant 0 -> Int;
   %grid = alloc_register %size -> Tensor[Wire; 2, 3];
-  %index = tensor.offset (2, 3) (%row, %col);
-  %open, %slot, %q = borrow %grid, %index -> Tensor[Wire; 2, 3; lent=1];
-  %flipped = x %q;
-  %ready = release %open, %slot, %flipped -> Tensor[Wire; 2, 3];
+  %ready = tensor.update %grid [(%row, %col)] do digraph ^flip(%q: Wire) {
+    %flipped = x %q;
+    yield %flipped;
+  } -> Tensor[Wire; 2, 3];
   %done, %bits = measure_register %ready -> Tensor[Wire; 2, 3], Tensor[MeasurementResult; 2, 3];
   free_register %done;
   yield %bits;

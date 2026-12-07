@@ -9,29 +9,33 @@ const LOOP: &str = "%n = constant 3 -> Int;
     %one = constant 1 -> Int;
     %r0 = alloc_register %n -> Tensor[Wire; 3];
     %r3 = for %zero..%n step %one (%r0) do digraph ^body(%i: Int, %r: Tensor[Wire; 3]) {
-      %r1, %s, %a0 = borrow %r, %i -> Tensor[Wire; 3; lent=1];
-      %a1 = h %a0;
-      %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
+      %r2 = tensor.update %r [(%i)] do digraph ^cell(%a0: Wire) {
+        %a1 = h %a0;
+        yield %a1;
+      } -> Tensor[Wire; 3];
       yield %r2;
     } -> Tensor[Wire; 3];
     free_register %r3;
     yield %n;";
 
-/// Put a gate on each element of a register, with a constant index for each borrow.
+/// Put a gate on each element of a register, with a constant index for each update.
 const ELEMENTS: &str = "%n = constant 3 -> Int;
     %r0 = alloc_register %n -> Tensor[Wire; 3];
     %i0 = constant 0 -> Int;
-    %ra, %sa, %a0 = borrow %r0, %i0 -> Tensor[Wire; 3; lent=1];
-    %a1 = h %a0;
-    %r1 = release %ra, %sa, %a1 -> Tensor[Wire; 3];
+    %r1 = tensor.update %r0 [(%i0)] do digraph ^first(%a0: Wire) {
+      %a1 = h %a0;
+      yield %a1;
+    } -> Tensor[Wire; 3];
     %i1 = constant 1 -> Int;
-    %rb, %sb, %b0 = borrow %r1, %i1 -> Tensor[Wire; 3; lent=1];
-    %b1 = h %b0;
-    %r2 = release %rb, %sb, %b1 -> Tensor[Wire; 3];
+    %r2 = tensor.update %r1 [(%i1)] do digraph ^second(%b0: Wire) {
+      %b1 = h %b0;
+      yield %b1;
+    } -> Tensor[Wire; 3];
     %i2 = constant 2 -> Int;
-    %rc, %sc, %c0 = borrow %r2, %i2 -> Tensor[Wire; 3; lent=1];
-    %c1 = h %c0;
-    %r3 = release %rc, %sc, %c1 -> Tensor[Wire; 3];
+    %r3 = tensor.update %r2 [(%i2)] do digraph ^third(%c0: Wire) {
+      %c1 = h %c0;
+      yield %c1;
+    } -> Tensor[Wire; 3];
     free_register %r3;
     yield %n;";
 
@@ -66,17 +70,18 @@ fn nodes_labeled(text: &str, label: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_simple_view_names_the_loop_and_the_borrowed_element() {
+fn the_simple_view_names_the_loop_and_the_updated_element() {
     let text = draw(LOOP, View::Simple);
     assert!(text.contains("label=\"for i in 0..3\";"), "{text}");
     assert_eq!(nodes_labeled(&text, "h r[i]").len(), 1, "{text}");
-    assert!(!text.contains("borrow"), "{text}");
+    assert!(!text.contains("tensor.update"), "{text}");
 }
 
 #[test]
 fn the_full_view_draws_every_statement_and_port() {
     let text = draw(LOOP, View::Full);
-    for label in ["borrow", "h", "release", "constant 3"] {
+    assert!(text.contains("label=\"tensor.update [(%i)]\";"), "{text}");
+    for label in ["h", "constant 3"] {
         assert_eq!(nodes_labeled(&text, label).len(), 1, "{label}\n{text}");
     }
     assert!(text.contains("%r: Tensor[Wire; 3]"), "{text}");

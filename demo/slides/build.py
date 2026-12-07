@@ -212,31 +212,29 @@ def loop():
 <div class="result" data-step="1">The graph runs at least once. Its first yield is the stop flag, and the rest carry the values into the next run.</div>"""
 
 
-def register(x, y, lent=None):
-    """Draw a register of three qubits. A lent element shows as a dashed hole."""
+def register(x, y, picked=None):
+    """Draw a register of three qubits. The picked element has an accent border."""
     out = ""
     for i in range(3):
-        dash = ' stroke-dasharray="6 5"' if i == lent else ""
-        fill = "#FFFFFF" if i == lent else SOFT
-        out += f'<rect x="{x + i * 46}" y="{y}" width="40" height="40" rx="6" fill="{fill}" stroke="{ACCENT}" stroke-width="2.5"{dash}/>'
+        stroke = ACCENT if i == picked else LINE
+        out += f'<rect x="{x + i * 46}" y="{y}" width="40" height="40" rx="6" fill="{SOFT}" stroke="{stroke}" stroke-width="3"/>'
     return out
 
 
-def lending():
-    """Follow one element of a register through `borrow`, a gate and `release`."""
-    top, mid, low = 90, 230, 370
-    body = register(0, top - 20) + tag(70, top - 36, "%r", INK, 24)
-    body += edge([(140, top), (288, top)])
-    body += node(290, top - 36, 150, low - top + 72, "borrow %k", size=24)
-    body += edge([(440, top), (1078, top)], "wire") + register(700, top - 64, lent=1) + tag(850, top - 36, "lent=1", MUTED, 22, "start")
-    body += edge([(440, mid), (1078, mid)], "classical") + tag(760, mid - 14, "%s: Slot", ACCENT, 24)
-    body += edge([(440, low), (638, low)]) + tag(540, low - 14, "%a0", MUTED, 24)
-    body += node(640, low - 36, 160, 72, "h", size=26)
-    body += edge([(800, low), (1078, low)]) + tag(940, low - 14, "%a1", MUTED, 24)
-    body += node(1080, top - 36, 150, low - top + 72, "release", size=24)
-    body += edge([(1230, mid), (1378, mid)]) + register(1380, mid - 20) + tag(1450, mid - 36, "%r2", INK, 24)
-    return f"""<div class="center">{svg(1540, 440, body)}</div>
-<div class="result" data-step="1">The slot names the empty element, and <code>release</code> fills that element with the wire again.</div>"""
+def updating():
+    """Follow one element of a register through the graph of `tensor.update`."""
+    mid = 220
+    body = register(0, mid - 20, picked=1) + tag(70, mid - 36, "%r", INK, 24)
+    body += edge([(140, mid), (318, mid)])
+    body += panel(320, 60, 840, 320, fill="#FFF8F3", stroke=ORANGE)
+    body += tag(350, 106, "tensor.update %r [(%k)] do ^cell(%q)", INK, 24, "start")
+    body += port(320, mid) + edge([(332, mid), (598, mid)]) + tag(460, mid - 14, "%q", MUTED, 24)
+    body += node(600, mid - 36, 160, 72, "h", size=26)
+    body += edge([(760, mid), (1000, mid)]) + tag(880, mid - 14, "%q1", MUTED, 24)
+    body += tag(1010, mid + 8, "yield", ACCENT, 24, "start")
+    body += edge([(1160, mid), (1338, mid)]) + register(1340, mid - 20, picked=1) + tag(1410, mid - 36, "%r1", INK, 24)
+    return f"""<div class="center">{svg(1500, 420, body)}</div>
+<div class="result" data-step="1">The graph receives the selected element at a port, and its yield writes the element back.</div>"""
 
 
 def rules():
@@ -327,7 +325,7 @@ SLIDES = [
     ("Design", "<h2>One struct per statement, one trait per meaning</h2>" + operation()),
     ("Control flow", "<h2>A loop owns a graph</h2>" + region()),
     ("Control flow", "<h2>The while loop</h2>" + loop()),
-    ("Control flow", "<h2>A register lends one element at a time</h2>" + lending()),
+    ("Control flow", "<h2>An update runs a graph on one element</h2>" + updating()),
     ("Checks", "<h2>The verifier checks each graph</h2>" + rules()),
     ("Pipeline", "<h2>From text to machine</h2>" + pipeline()),
 ]

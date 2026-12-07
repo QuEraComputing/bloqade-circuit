@@ -42,9 +42,10 @@ An edge port carries a linear value or a value that a loop changes, and a captur
   yield %q;
 } -> Wire;
 %r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
-  %r1, %s, %a0 = borrow %r, %k -> Tensor[Wire; 3; lent=1];
-  %a1 = h %a0;
-  %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
+  %r2 = tensor.update %r [(%k)] do digraph ^cell(%a0: Wire) {
+    %a1 = h %a0;
+    yield %a1;
+  } -> Tensor[Wire; 3];
   yield %r2;
 } -> Tensor[Wire; 3];
 %d2 = while (%d1, %theta) do digraph ^attempt(%d: Wire) capture(%t: Float) {

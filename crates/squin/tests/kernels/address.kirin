@@ -5,12 +5,15 @@ specialize @kernel fn @main() -> Tensor[MeasurementResult; 3] digraph ^main() {
   %one = constant 1 -> Int;
   %last = sub %n, %one -> Int;
   %r0 = alloc_register %n -> Tensor[Wire; 3];
-  %r1, %s, %a0 = borrow %r0, %last -> Tensor[Wire; 3; lent=1];
-  %a1 = h %a0;
   %fresh = alloc;
-  %a2, %b0 = cx %a1, %fresh;
-  %r2 = release %r1, %s, %a2 -> Tensor[Wire; 3];
-  %r3, %old = replace %r2, %one, %b0 -> Tensor[Wire; 3];
+  %r2, %b0 = tensor.update %r0 [(%last)] (%fresh) do digraph ^entangle(%a0: Wire, %f: Wire) {
+    %a1 = h %a0;
+    %a2, %b = cx %a1, %f;
+    yield %a2, %b;
+  } -> Tensor[Wire; 3], Wire;
+  %r3, %old = tensor.update %r2 [(%one)] (%b0) do digraph ^move(%cell: Wire, %new: Wire) {
+    yield %new, %cell;
+  } -> Tensor[Wire; 3], Wire;
   free %old;
   %r4, %bits = measure_register %r3 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
   free_register %r4;

@@ -5,14 +5,15 @@ use super::*;
 #[test]
 fn a_gate_in_both_arms_of_an_if_passes() {
     let body = with_register(
-        "%r1, %s, %a0 = borrow %r0, %i -> Tensor[Wire; 2; lent=1];
-         %a1 = if %c (%a0) then digraph ^then(%t: Wire) {
-           %flipped = x %t;
-           yield %flipped;
-         } else digraph ^else(%e: Wire) {
-           yield %e;
-         } -> Wire;
-         %r2 = release %r1, %s, %a1 -> Tensor[Wire; 2];
+        "%r2, %c1 = tensor.update %r0 [(%i)] (%c) do digraph ^cell(%a0: Wire, %b: Bool) {
+           %a1 = if %b (%a0) then digraph ^then(%t: Wire) {
+             %flipped = x %t;
+             yield %flipped;
+           } else digraph ^else(%e: Wire) {
+             yield %e;
+           } -> Wire;
+           yield %a1, %b;
+         } -> Tensor[Wire; 2], Bool;
          free_register %r2;",
     );
     assert_eq!(violations("%c: Bool", &body), []);

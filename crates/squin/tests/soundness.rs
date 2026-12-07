@@ -1,13 +1,13 @@
 //! Check that the ppvm emitter writes every kernel that the verifier accepts.
 //!
-//! The kernels are straight-line code with constant indices, so the address
-//! analysis knows each qubit, and each failure of the emitter is a bug.
+//! The kernels are straight-line code with constant coordinates, so the
+//! address analysis knows each qubit, and each failure of the emitter is a bug.
 //!
 //! The test builds many small kernels from a fixed sequence of random numbers.
 //! Some kernels break a rule on purpose. The verifier rejects a kernel that
-//! uses a spent wire again or frees a register with an open borrow. The
-//! verifier accepts a kernel that releases a wire into the slot of another
-//! qubit or borrows the same element twice, so the emitter must write it.
+//! uses a spent wire again, yields one wire twice, or selects one cell twice.
+//! The verifier accepts a kernel whose update moves an outside wire into the
+//! register, so the emitter must write it.
 
 mod common;
 
@@ -34,16 +34,14 @@ impl Random {
 
 const SIZE: usize = 3;
 
-/// Write a kernel on a register of `SIZE` qubits and track its wires and slots.
+/// Write a kernel on a register of `SIZE` qubits and track its wires.
 struct Builder {
     random: Random,
     lines: Vec<String>,
     /// The number of names that the builder has made.
     names: usize,
     register: String,
-    /// The slots that no `release` has consumed, each with the wire that left it.
-    open: Vec<(String, String)>,
-    /// The wires that no statement has consumed.
+    /// The wires outside the register that no statement has consumed.
     wires: Vec<String>,
     /// A wire that a statement has consumed, for a second use on purpose.
     spent: Option<String>,
@@ -53,13 +51,12 @@ impl Builder {
     fn new(seed: u64) -> Self {
         let mut lines = vec![format!("%n = constant {SIZE} -> Int;")];
         lines.extend((0..SIZE).map(|index| format!("%i{index} = constant {index} -> Int;")));
-        lines.push(format!("%r = alloc_register %n -> {};", register_type(0)));
+        lines.push(format!("%r = alloc_register %n -> {};", register_type()));
         Self {
             random: Random(seed),
             lines,
             names: 0,
             register: "%r".to_string(),
-            open: Vec::new(),
             wires: Vec::new(),
             spent: None,
         }
@@ -83,26 +80,9 @@ impl Builder {
         Some(wire)
     }
 
-    /// Give the wire `old` the new name `new` in the list of open slots.
-    fn rename(&mut self, old: &str, new: &str) {
-        for (_, wire) in &mut self.open {
-            if wire == old {
-                *wire = new.to_string();
-            }
-        }
-    }
-
-    fn borrow(&mut self) {
-        let index = self.random.below(SIZE);
-        let (register, slot, wire) = (self.name("r"), self.name("s"), self.name("w"));
-        let lent = self.open.len() + 1;
-        self.lines.push(format!(
-            "{register}, {slot}, {wire} = borrow {}, %i{index} -> {};",
-            self.register,
-            register_type(lent)
-        ));
-        self.register = register;
-        self.open.push((slot, wire.clone()));
+    fn alloc(&mut self) {
+        let wire = self.name("w");
+        self.lines.push(format!("{wire} = alloc;"));
         self.wires.push(wire);
     }
 
@@ -110,37 +90,72 @@ impl Builder {
         let Some(wire) = self.take_wire() else { return };
         let next = self.name("w");
         self.lines.push(format!("{next} = h {wire};"));
-        self.rename(&wire, &next);
         self.wires.push(next);
     }
 
-    /// Release a random open slot. `exact` selects the wire that left the slot.
-    fn release(&mut self, exact: bool) {
-        if self.open.is_empty() {
-            return;
-        }
-        let (slot, own) = self.open.remove(self.random.below(self.open.len()));
-        let wire = if exact {
-            self.wires.retain(|wire| *wire != own);
-            Some(own)
-        } else {
-            self.take_wire()
+    /// Update one or two random cells, with an outside wire as an extra input half of the time.
+    ///
+    /// The body puts `h` on some of its wires and yields them in a random
+    /// order, so an outside wire can move into the register. A small share
+    /// of the bodies yield one wire twice.
+    fn update(&mut self) {
+        let cells: Vec<String> = (0..1 + self.random.below(2))
+            .map(|_| format!("(%i{})", self.random.below(SIZE)))
+            .collect();
+        let extra = match self.random.chance(50) {
+            true => self.take_wire(),
+            false => None,
         };
-        let Some(wire) = wire else { return };
-        let register = self.name("r");
+        let count = cells.len() + usize::from(extra.is_some());
+        let ports: Vec<String> = (0..count).map(|_| self.name("p")).collect();
+        let mut body = Vec::new();
+        let mut values = Vec::new();
+        for port in &ports {
+            match self.random.chance(50) {
+                true => {
+                    let next = self.name("p");
+                    body.push(format!("{next} = h {port};"));
+                    values.push(next);
+                }
+                false => values.push(port.clone()),
+            }
+        }
+        let mut yields = Vec::new();
+        while !values.is_empty() {
+            yields.push(values.remove(self.random.below(values.len())));
+        }
+        if self.random.chance(5) {
+            yields[0] = yields[count - 1].clone();
+        }
+        let types: Vec<String> = ports.iter().map(|port| format!("{port}: Wire")).collect();
+        let (register, wire) = (self.name("r"), self.name("w"));
+        let (results, inputs, tail) = match &extra {
+            Some(input) => (
+                format!("{register}, {wire}"),
+                format!(" ({input})"),
+                ", Wire",
+            ),
+            None => (register.clone(), String::new(), ""),
+        };
+        let graph = self.name("b");
         self.lines.push(format!(
-            "{register} = release {}, {slot}, {wire} -> {};",
+            "{results} = tensor.update {} [{}]{inputs} do digraph ^{}({}) {{\n{}\nyield {};\n}} -> {}{tail};",
             self.register,
-            register_type(self.open.len())
+            cells.join(", "),
+            &graph[1..],
+            types.join(", "),
+            body.join("\n"),
+            yields.join(", "),
+            register_type(),
         ));
         self.register = register;
+        if extra.is_some() {
+            self.wires.push(wire);
+        }
     }
 
-    /// Finish the kernel. `tidy` releases every slot with its own wire first.
-    fn finish(mut self, tidy: bool) -> String {
-        while tidy && !self.open.is_empty() {
-            self.release(true);
-        }
+    /// Finish the kernel: free every outside wire and the register.
+    fn finish(mut self) -> String {
         for wire in std::mem::take(&mut self.wires) {
             self.lines.push(format!("free {wire};"));
         }
@@ -154,11 +169,8 @@ impl Builder {
     }
 }
 
-fn register_type(lent: usize) -> String {
-    match lent {
-        0 => format!("Tensor[Wire; {SIZE}]"),
-        lent => format!("Tensor[Wire; {SIZE}; lent={lent}]"),
-    }
+fn register_type() -> String {
+    format!("Tensor[Wire; {SIZE}]")
 }
 
 /// Return the text of the kernel that the seed selects.
@@ -166,16 +178,12 @@ fn kernel(seed: u64) -> String {
     let mut builder = Builder::new(seed);
     for _ in 0..builder.random.below(12) {
         match builder.random.below(4) {
-            0 => builder.borrow(),
-            1 | 2 => builder.gate(),
-            _ => {
-                let exact = builder.random.chance(70);
-                builder.release(exact);
-            }
+            0 => builder.alloc(),
+            1 => builder.gate(),
+            _ => builder.update(),
         }
     }
-    let tidy = builder.random.chance(80);
-    builder.finish(tidy)
+    builder.finish()
 }
 
 #[test]

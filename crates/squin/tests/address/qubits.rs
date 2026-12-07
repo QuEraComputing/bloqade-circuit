@@ -1,4 +1,4 @@
-//! Check the qubits that allocations, borrows and register statements give their wires.
+//! Check the qubits that allocations, tensor updates and register statements give their wires.
 
 use super::*;
 
@@ -25,16 +25,17 @@ fn a_gate_keeps_the_qubit_of_each_wire() {
 }
 
 #[test]
-fn a_borrow_at_a_computed_index_takes_that_element() {
+fn an_update_at_a_computed_index_takes_that_element() {
     let pipeline = program(
         "",
         "%n = constant 3 -> Int;
          %one = constant 1 -> Int;
          %last = sub %n, %one -> Int;
          %r0 = alloc_register %n -> Tensor[Wire; 3];
-         %r1, %s, %a0 = borrow %r0, %last -> Tensor[Wire; 3; lent=1];
-         %a1 = x %a0;
-         %r2 = release %r1, %s, %a1 -> Tensor[Wire; 3];
+         %r2 = tensor.update %r0 [(%last)] do digraph ^cell(%a0: Wire) {
+           %a1 = x %a0;
+           yield %a1;
+         } -> Tensor[Wire; 3];
          free_register %r2;",
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
@@ -48,14 +49,16 @@ fn a_borrow_at_a_computed_index_takes_that_element() {
 }
 
 #[test]
-fn a_replace_moves_a_fresh_qubit_into_the_register() {
+fn an_update_moves_a_fresh_qubit_into_the_register() {
     let pipeline = program(
         "",
         "%n = constant 2 -> Int;
          %one = constant 1 -> Int;
          %r0 = alloc_register %n -> Tensor[Wire; 2];
          %fresh = alloc;
-         %r1, %old = replace %r0, %one, %fresh -> Tensor[Wire; 2];
+         %r1, %old = tensor.update %r0 [(%one)] (%fresh) do digraph ^move(%cell: Wire, %new: Wire) {
+           yield %new, %cell;
+         } -> Tensor[Wire; 2], Wire;
          free %old;
          free_register %r1;",
     );

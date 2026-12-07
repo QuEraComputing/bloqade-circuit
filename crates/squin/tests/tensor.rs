@@ -56,14 +56,14 @@ fn the_wire_grid_keeps_its_layout_in_ppvm() {
 fn the_verifier_checks_wire_access_and_measurement_shape() {
     let invalid = [
         GRID.replace("constant 6 ->", "constant 5 ->"),
-        GRID.replace("2, 3; lent=1", "3, 2; lent=1"),
+        GRID.replace("} -> Tensor[Wire; 2, 3];", "} -> Tensor[Wire; 3, 2];"),
         GRID.replace(
-            "%index = tensor.offset (2, 3) (%row, %col);",
-            "%index = tensor.offset (2, 3) (%col);",
+            "%ready = tensor.update",
+            "%index = tensor.offset (2, 3) (%col);\n%ready = tensor.update",
         ),
         GRID.replace(
-            "%index = tensor.offset (2, 3) (%row, %col);",
-            "%copy = tensor.get %grid, %col -> Wire; free %copy; %index = constant 0 -> Int;",
+            "%ready = tensor.update",
+            "%copy = tensor.get %grid, %col -> Wire; free %copy;\n%ready = tensor.update",
         ),
         GRID.replace(
             "Tensor[MeasurementResult; 2, 3]",

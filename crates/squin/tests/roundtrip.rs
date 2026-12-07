@@ -16,16 +16,19 @@ const EVERY_STATEMENT: &str = "
     %less = lt %i, %n -> Bool;
     %same = eq %flag, %less -> Bool;
     %r0 = alloc_register %n -> Tensor[Wire; 3];
-    %r1, %s, %a0 = borrow %r0, %i -> Tensor[Wire; 3; lent=1];
-    %a1 = h %a0;
-    %a2 = rz(%angle) %a1;
-    %a3 = u3(%angle, %angle, %angle) %a2;
     %b0 = alloc;
-    %a4, %b1 = cx %a3, %b0;
+    %r2, %b1, %turns = tensor.update %r0 [(%i)] (%b0, %angle) do digraph ^cell(%a0: Wire, %b: Wire, %t: Float) {
+      %a1 = h %a0;
+      %a2 = rz(%t) %a1;
+      %a3 = u3(%t, %t, %t) %a2;
+      %a4, %b5 = cx %a3, %b;
+      yield %a4, %b5, %t;
+    } -> Tensor[Wire; 3], Wire, Float;
     %b2, %bit = measure %b1;
     %b3 = reset %b2;
-    %r2 = release %r1, %s, %a4 -> Tensor[Wire; 3];
-    %r3, %b4 = replace %r2, %i, %b3 -> Tensor[Wire; 3];
+    %r3, %b4 = tensor.update %r2 [(%i)] (%b3) do digraph ^move(%cell: Wire, %new: Wire) {
+      yield %new, %cell;
+    } -> Tensor[Wire; 3], Wire;
     %r4, %size = length %r3 -> Tensor[Wire; 3];
     %front, %back = split %r4, %i -> Tensor[Wire; ?], Tensor[Wire; ?];
     %r5 = join %front, %back -> Tensor[Wire; ?];
@@ -65,11 +68,15 @@ fn the_printer_gives_text_that_parses_to_the_same_program() {
 }
 
 #[test]
-fn the_printer_keeps_the_lent_count_of_a_register_type() {
+fn the_printer_keeps_the_extra_inputs_and_results_of_an_update() {
     let printed = common::kernel("%angle: Float", EVERY_STATEMENT).sprint();
-    assert!(printed.contains("-> Tensor[Wire; 3; lent=1];"), "{printed}");
+    assert!(
+        printed.contains("[(%i)] (%b3) do digraph ^move("),
+        "{printed}"
+    );
+    assert!(printed.contains("} -> Tensor[Wire; 3], Wire;"), "{printed}");
     assert!(printed.contains("constant 1.0e-7 -> f64;"), "{printed}");
-    assert!(printed.contains("%a4, %b1 = cx %a3, %b0;"), "{printed}");
+    assert!(printed.contains("%a4, %b5 = cx %a3, %b;"), "{printed}");
 }
 
 #[test]
