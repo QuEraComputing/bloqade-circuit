@@ -37,11 +37,13 @@ where
     }
 }
 
-/// Keep the input tensor while the body computes the selected elements and the extra values.
+/// Keep the input tensors while the body computes the selected elements and the extra values.
+///
+/// `indices` holds the flat index of each selected cell of each tensor.
 pub struct TensorUpdateFrame<V, E> {
     body: Option<AbstractDiGraphFrame<V, E>>,
-    tensor: V,
-    indices: Product<V>,
+    tensors: Vec<V>,
+    indices: Vec<Vec<V>>,
 }
 
 impl<I> Interpretable<I, ForwardEval> for TensorUpdate
@@ -51,30 +53,34 @@ where
     I::Frame: From<TensorUpdateFrame<I::Value, I::Error>>,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
-        let tensor = interp.read(self.tensor)?;
-        let indices = self
-            .cells()
-            .map(|cell| {
+        let (mut tensors, mut indices, mut elements) = (Vec::new(), Vec::new(), Vec::new());
+        for selection in self.selections() {
+            let tensor = interp.read(selection.tensor)?;
+            let mut offsets = Vec::new();
+            for cell in selection.cells() {
                 let values = interp.read_many(cell)?;
-                Ok(I::Value::tensor_offset(self.shape, &values.0))
-            })
-            .collect::<Result<Product<_>, I::Error>>()?;
-        let extra = interp.read_many(&self.inputs)?;
-        let elements = indices
-            .iter()
-            .map(|index| I::Value::element(&tensor, index))
-            .chain(extra.0)
-            .collect();
+                let offset = I::Value::tensor_offset(selection.shape, &values.0);
+                elements.push(I::Value::element(&tensor, &offset));
+                offsets.push(offset);
+            }
+            tensors.push(tensor);
+            indices.push(offsets);
+        }
+        elements.extend(interp.read_many(&self.inputs)?.0);
+        let elements: Product<_> = elements.into_iter().collect();
         let body = AbstractDiGraphFrame::new(interp.stage(), interp.index(), self.body, elements);
         let frame = TensorUpdateFrame {
             body: Some(body),
-            tensor,
+            tensors,
             indices,
         };
         Ok(SparseForwardEffect::Push {
             frame: frame.into(),
-            results: std::iter::once(self.result)
-                .chain(self.outputs.iter().copied())
+            results: self
+                .results
+                .iter()
+                .chain(&self.outputs)
+                .copied()
                 .map(Into::into)
                 .collect(),
         })
@@ -117,22 +123,23 @@ where
             .into());
         };
         let result = if let Some(values) = yields {
-            if values.len() < self.indices.len() {
+            let count = self.indices.iter().map(Vec::len).sum();
+            if values.len() < count {
                 return Err(InterpreterError::Custom(
                     "The tensor update needs one yield per index.",
                 )
                 .into());
             }
-            let (cells, extra) = values.0.split_at(self.indices.len());
-            let mut tensor = self.tensor;
-            for (index, value) in self.indices.iter().zip(cells) {
-                tensor = V::updated(&tensor, index, value.clone());
+            let (cells, extra) = values.0.split_at(count);
+            let mut cells = cells.iter();
+            let mut results = Vec::new();
+            for (mut tensor, indices) in self.tensors.into_iter().zip(&self.indices) {
+                for (index, value) in indices.iter().zip(cells.by_ref()) {
+                    tensor = V::updated(&tensor, index, value.clone());
+                }
+                results.push(tensor);
             }
-            Some(
-                std::iter::once(tensor)
-                    .chain(extra.iter().cloned())
-                    .collect(),
-            )
+            Some(results.into_iter().chain(extra.iter().cloned()).collect())
         } else {
             None
         };

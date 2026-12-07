@@ -33,11 +33,12 @@ pub(super) fn port_of(stage: &StageInfo<Squin>, value: SSAValue) -> Option<SSAVa
         Squin::Control(Control::While(body)) => through(stage, body.body, index + 1)
             .filter(|at| *at == index)
             .and_then(|_| body.inputs.get(index)),
-        Squin::Tensor(TensorOp::Update(update)) if index > 0 => {
-            let at = update.cells().len() + index - 1;
+        Squin::Tensor(TensorOp::Update(update)) if index >= update.results.len() => {
+            let extra = index - update.results.len();
+            let at = update.cell_count() + extra;
             through(stage, update.body, at)
                 .filter(|found| *found == at)
-                .and_then(|_| update.inputs.get(index - 1))
+                .and_then(|_| update.inputs.get(extra))
         }
         definition => {
             let pairs = definition.threads();

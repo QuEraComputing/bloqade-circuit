@@ -1,7 +1,8 @@
 //! Parse and print `tensor.update`, whose cells group their coordinates in tuples.
 //!
-//! The extra inputs follow the cells in parentheses, and the extra results
-//! follow the tensor result: `tensor.update %r [(%i)] (%a) do ... -> T, Wire`.
+//! Each tensor comes with its cells, and the extra inputs follow in
+//! parentheses: `tensor.update %a [(%i)], %b [(%j)] (%c) do ... -> A, B, Wire`.
+//! The results hold one tensor result for each tensor, then the extra results.
 
 use super::*;
 use kirin::parsers::chumsky::prelude::*;
@@ -10,41 +11,43 @@ use kirin::parsers::{
     HasDialectParser, HasParserEmitIR, ParseEmit, RecursiveParser, Token, TokenInput, parse_ast,
 };
 
-/// Hold the names of the coordinates of each cell, such as `[(%r, %c), (%s, %d)]`.
+/// Hold each tensor name with the names of the coordinates of its cells, such as `%a [(%r, %c)], %b [(%s, %d)]`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct CellNames(Vec<Vec<String>>);
+pub struct GroupNames(Vec<(String, Vec<Vec<String>>)>);
 
-impl DirectlyParsable for CellNames {}
+impl DirectlyParsable for GroupNames {}
 
-impl<'t> HasParser<'t> for CellNames {
+impl<'t> HasParser<'t> for GroupNames {
     type Output = Self;
 
     fn parser<I: TokenInput<'t>>() -> BoxedParser<'t, I, Self::Output> {
-        let list = select! { Token::SSAValue(name) => name.to_owned() }
+        let name = select! { Token::SSAValue(name) => name.to_owned() };
+        let tuple = name
             .separated_by(just(Token::Comma))
             .collect::<Vec<_>>()
             .delimited_by(just(Token::LParen), just(Token::RParen));
-        list.separated_by(just(Token::Comma))
+        let cells = tuple
+            .separated_by(just(Token::Comma))
             .collect::<Vec<_>>()
-            .delimited_by(just(Token::LBracket), just(Token::RBracket))
-            .map(CellNames)
+            .delimited_by(just(Token::LBracket), just(Token::RBracket));
+        name.then(cells)
+            .separated_by(just(Token::Comma))
+            .at_least(1)
+            .collect::<Vec<_>>()
+            .map(GroupNames)
             .boxed()
     }
 }
 
-/// Parse the tuple boundaries before packing the coordinates into Kirin's operand list.
+/// Parse the tuple boundaries before packing the tensors and coordinates into Kirin's operand lists.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser)]
 #[kirin(type = SquinType)]
-#[chumsky(
-    format = "$tensor.update {tensor} {cells}[ ({inputs})] do {body} -> {result:type}[, {outputs:type}]"
-)]
+#[chumsky(format = "$tensor.update {groups}[ ({inputs})] do {body} -> {results:type}")]
 pub struct UpdateSyntax {
-    tensor: SSAValue,
-    cells: CellNames,
+    groups: GroupNames,
     inputs: Vec<SSAValue>,
     body: DiGraph,
-    result: ResultValue,
-    outputs: Vec<ResultValue>,
+    results: Vec<ResultValue>,
 }
 
 impl<'t> HasDialectParser<'t> for TensorUpdate {
@@ -75,33 +78,37 @@ impl<'t, L: Dialect<Type = SquinType>, A: Clone + PartialEq + 't> HasDialectEmit
         F: for<'ctx> Fn(&A, &mut EmitContext<'ctx, L>) -> Result<Statement, EmitError>,
     {
         let syntax = UpdateSyntax::emit_output(output, ctx, emit)?;
-        let resolve = |names: Vec<String>, ctx: &mut EmitContext<'_, L>| {
-            names
+        let count = syntax.groups.0.len();
+        if syntax.results.len() < count {
+            return Err(EmitError::Custom(
+                "A tensor update needs one result for each tensor.".into(),
+            ));
+        }
+        let mut results = syntax.results;
+        let outputs = results.split_off(count);
+        let mut selected = Vec::new();
+        for ((tensor, cells), result) in syntax.groups.0.into_iter().zip(&results) {
+            let shape = ctx.stage.ssa_arena()[SSAValue::from(*result)]
+                .ty()
+                .and_then(|ty| ty.as_tensor())
+                .ok_or_else(|| {
+                    EmitError::Custom("A tensor update needs a tensor result type.".into())
+                })?
+                .shape;
+            let tensor = ctx.resolve_ssa(&tensor)?;
+            let cells = cells
                 .iter()
-                .map(|name| ctx.resolve_ssa(name))
-                .collect::<Result<Vec<_>, _>>()
-        };
-        let shape = ctx.stage.ssa_arena()[SSAValue::from(syntax.result)]
-            .ty()
-            .and_then(|ty| ty.as_tensor())
-            .ok_or_else(|| EmitError::Custom("A tensor update needs a tensor result type.".into()))?
-            .shape;
-        let cells = syntax
-            .cells
-            .0
-            .into_iter()
-            .map(|names| resolve(names, ctx))
-            .collect::<Result<Vec<_>, _>>()?;
-        let extra = (syntax.inputs, syntax.outputs);
-        Self::from_cells(
-            syntax.tensor,
-            shape,
-            cells,
-            syntax.body,
-            syntax.result,
-            extra,
-        )
-        .map_err(EmitError::Custom)
+                .map(|names| {
+                    names
+                        .iter()
+                        .map(|name| ctx.resolve_ssa(name))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            selected.push((tensor, shape, cells));
+        }
+        Self::from_cells(selected, syntax.body, results, (syntax.inputs, outputs))
+            .map_err(EmitError::Custom)
     }
 }
 
@@ -119,9 +126,14 @@ impl PrettyPrint for TensorUpdate {
                 + doc.intersperse(cell.iter().map(|v| doc.print_ssa_ref(*v)), doc.text(", "))
                 + doc.text(")")
         };
-        let cells = doc.text("[")
-            + doc.intersperse(self.cells().map(tuple), doc.text(", "))
-            + doc.text("]");
+        let groups = self.selections().into_iter().map(|selection| {
+            let cells: Vec<_> = selection.cells().map(tuple).collect();
+            doc.print_ssa_ref(selection.tensor)
+                + doc.text(" [")
+                + doc.intersperse(cells, doc.text(", "))
+                + doc.text("]")
+        });
+        let groups: Vec<_> = groups.collect();
         let name = namespace
             .iter()
             .copied()
@@ -135,14 +147,14 @@ impl PrettyPrint for TensorUpdate {
                 doc.text(" (") + doc.intersperse(names, doc.text(", ")) + doc.text(")")
             }
         };
-        let types = std::iter::once(self.result)
-            .chain(self.outputs.iter().copied())
-            .map(|result| doc.print_ssa_type(result));
+        let types = self
+            .results
+            .iter()
+            .chain(&self.outputs)
+            .map(|result| doc.print_ssa_type(*result));
         doc.text(name)
             + doc.space()
-            + doc.print_ssa_ref(self.tensor)
-            + doc.space()
-            + cells
+            + doc.intersperse(groups, doc.text(", "))
             + inputs
             + doc.text(" do ")
             + doc.print_digraph(&self.body)

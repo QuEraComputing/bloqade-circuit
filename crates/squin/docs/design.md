@@ -122,7 +122,7 @@ The example injects an `rz` rotation. It repeats the attempt until the ancilla r
 
 ## 6. Tensors
 
-A tensor has a shape, and its last axis varies fastest. `tensor.update` runs a graph on selected cells and writes each yield back to its cell. The other cells pass through unchanged. Extra operands in parentheses become ports after the cell ports, and the yields after the cell yields become extra results, so a body can use an ancilla.
+A tensor has a shape, and its last axis varies fastest. `tensor.update` runs a graph on selected cells and writes each yield back to its cell. The other cells pass through unchanged. One update can select cells from several tensors, such as `%a [(%i)], %b [(%j)]`, so a gate between two registers needs no nested update. The ports take the cells tensor by tensor, and each tensor has one result. Extra operands in parentheses become ports after the cell ports, and the yields after the cell yields become extra results, so a body can use an ancilla.
 
 ```
 %grid = alloc_register %size -> Tensor[Wire; 2, 3];
@@ -140,19 +140,19 @@ pub enum TensorOp {
 }
 
 pub struct TensorUpdate {
-    pub tensor: SSAValue,
-    pub indices: Vec<SSAValue>,   // the cells, flattened in axis order
-    pub shape: Shape,
+    pub tensors: Vec<SSAValue>,
+    pub indices: Vec<SSAValue>,   // the cells, flattened in axis order, tensor by tensor
+    pub groups: Groups,           // the shape and the cell count of each tensor
     pub inputs: Vec<SSAValue>,    // the extra wires, such as an ancilla
     pub body: DiGraph,
-    pub result: ResultValue,
+    pub results: Vec<ResultValue>, // one for each tensor
     pub outputs: Vec<ResultValue>, // one for each extra wire
 }
 ```
 
 ![grid_pair](figures/grid_pair.svg)
 
-`tensor.update` is close to StableHLO `scatter`: indices plus a body that computes each new element, and a new tensor as the result. The verifier rejects a cell that an update selects twice.
+`tensor.update` is close to StableHLO `scatter`: indices plus a body that computes each new element, and a new tensor as the result. The verifier rejects a cell that an update selects twice and a tensor that an update names twice.
 
 ## 7. Kernels and calls
 
@@ -286,4 +286,4 @@ cpu::cpu.cond_br @l1, @l0
 ## 12. Alternatives and limits
 
 - **Alternatives:** a CFG of blocks with `circuit` regions, qubit references that gates change in place, and a record token that orders measurements. Each one adds a boundary or a hidden order that the graph form avoids.
-- **Limits:** a wire tensor has one form of element access, `tensor.update`. An update of two or more wire cells needs constant coordinates, and a one-cell update at run-time coordinates must yield its own qubit back to the cell. `alloc_register` takes a size that its result type already gives. ppvm needs a kernel without calls, and it records independent measurements in the node order of the graph.
+- **Limits:** a wire tensor has one form of element access, `tensor.update`. An update of two or more cells of one wire tensor needs constant coordinates, and an update of one cell in total at run-time coordinates must yield its own qubit back to the cell. `alloc_register` takes a size that its result type already gives. ppvm needs a kernel without calls, and it records independent measurements in the node order of the graph.

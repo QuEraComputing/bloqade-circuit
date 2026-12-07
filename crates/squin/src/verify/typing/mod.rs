@@ -24,6 +24,7 @@ mod noise;
 mod qubit;
 mod register;
 mod tensor;
+mod update;
 
 use super::TypeCheck;
 use crate::ir::Squin;
