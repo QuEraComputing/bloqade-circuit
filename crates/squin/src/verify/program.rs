@@ -2,7 +2,7 @@
 
 use kirin::prelude::*;
 
-use super::violation::Named;
+use super::violation::{Named, Site};
 use crate::ir::types::SquinType;
 use crate::ir::{Squin, query};
 
@@ -34,6 +34,30 @@ impl<'a> Program<'a> {
         let value = value.into();
         let name = query::name(self.stage, value);
         Named { value, name }
+    }
+
+    /// Return `statement` with a description that names it in the program text.
+    ///
+    /// The description names the kernel graph of a kernel, else the first
+    /// result, else the first owned graph, else the first operand.
+    pub(super) fn site(self, statement: Statement) -> Site {
+        let graph = |graph: DiGraph| match query::graph_name(self.stage, graph) {
+            Some(name) => format!("^{name}"),
+            None => graph.to_string(),
+        };
+        let definition = self.definition(statement);
+        let name = if let Some(kernel) = definition.kernel() {
+            format!("the kernel {}", graph(kernel.body))
+        } else if let Some(result) = self.results(statement).next() {
+            format!("the statement that defines {}", self.named(result))
+        } else if let Some(owned) = definition.digraphs().next() {
+            format!("the statement that owns {}", graph(*owned))
+        } else if let Some(operand) = self.operands(statement).next() {
+            format!("the statement that reads {}", self.named(operand))
+        } else {
+            "a statement without operands or results".to_string()
+        };
+        Site { statement, name }
     }
 
     pub(super) fn definition(self, statement: Statement) -> &'a Squin {

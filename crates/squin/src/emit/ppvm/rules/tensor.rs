@@ -12,51 +12,51 @@ use crate::analysis::address::Address;
 use crate::emit::ppvm::{EmitPpvm, PpvmEmitter, PpvmError};
 use crate::ir::dialects::tensor::{Get, Len, New, Offset, Set, TensorUpdate};
 
-/// Return the position that `index` names in an array of `count` elements.
+/// Return the position that `index` names in a tensor of `count` elements.
 ///
 /// ppvm has no indexed slot access, so the address analysis must know the index.
 fn position(emitter: &PpvmEmitter<'_>, index: SSAValue, count: usize) -> Result<usize, PpvmError> {
     let Address::Int(index) = emitter.addresses.of(index) else {
         return Err(unsupported(
-            "an array index that the analysis does not know",
+            "a tensor index that the analysis does not know",
         ));
     };
     usize::try_from(index)
         .ok()
         .filter(|position| *position < count)
-        .ok_or_else(|| unsupported("an array index past the end"))
+        .ok_or_else(|| unsupported("a tensor index past the end"))
 }
 
-/// Let the new array use the slots of its values in order.
+/// Let the new tensor use the slots of its values in order.
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for New {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         let slots = self.values.iter().map(|value| emitter.slots_of(*value));
         let slots = slots.collect::<Result<Vec<_>, _>>()?.concat();
-        emitter.set(self.array.into(), slots)
+        emitter.set(self.tensor.into(), slots)
     }
 }
 
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Get {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let slots = emitter.slots_of(self.array)?;
+        let slots = emitter.slots_of(self.tensor)?;
         let at = position(emitter, self.index, slots.len())?;
         emitter.set(self.element.into(), vec![slots[at]])
     }
 }
 
-/// Let the new array use the slots of the old one, with the slot of the value at the index.
+/// Let the new tensor use the slots of the old one, with the slot of the value at the index.
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Set {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let mut slots = emitter.slots_of(self.array)?;
+        let mut slots = emitter.slots_of(self.tensor)?;
         let at = position(emitter, self.index, slots.len())?;
         slots[at] = emitter.slots_of(self.value)?[0];
-        emitter.set(self.array_out.into(), slots)
+        emitter.set(self.tensor_out.into(), slots)
     }
 }
 
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Len {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let count = emitter.slots_of(self.array)?.len();
+        let count = emitter.slots_of(self.tensor)?.len();
         emitter.line(format!("cpu::cpu.const i64, {count}"));
         emitter.result(self.length.into())
     }

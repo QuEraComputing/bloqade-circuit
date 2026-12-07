@@ -25,7 +25,7 @@ use program::Program;
 pub use type_check::TypeCheck;
 pub use typing::Typed;
 use typing_context::Typing;
-pub use violation::{Named, Rule, Violation};
+pub use violation::{Named, Rule, Site, Violation};
 
 /// Check every kernel of `stage` and return each violation of a rule.
 pub fn verify(stage: &StageInfo<Squin>) -> Result<(), Vec<Violation>> {
@@ -47,14 +47,14 @@ pub fn verify(stage: &StageInfo<Squin>) -> Result<(), Vec<Violation>> {
     for (function, root) in kernels {
         program
             .definition(function)
-            .check(&mut Typing::new(program, &mut report));
+            .check(&mut Typing::new(program, &mut report, function));
         let graphs = program.graphs(root);
         for graph in graphs {
             for value in program.graph_definitions(graph) {
-                Typing::new(program, &mut report).validate_type(value);
+                typing_context::validate_type(program, &mut report, value);
             }
             for node in program.nodes(graph) {
-                let mut typing = Typing::new(program, &mut report);
+                let mut typing = Typing::new(program, &mut report, node);
                 program.definition(node).check(&mut typing);
             }
             linearity::check(program, graph, &mut report);

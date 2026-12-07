@@ -1,4 +1,4 @@
-//! Draw Kirin's constants, arithmetic, comparisons and bitwise statements, and the array statements.
+//! Draw Kirin's constants, arithmetic, comparisons and bitwise statements, and the tensor statements.
 //!
 //! The simple view folds each of them into an expression, such as `n - 1`,
 //! that the labels of the statements that read the result show.

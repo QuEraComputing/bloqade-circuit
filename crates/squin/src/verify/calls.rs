@@ -62,11 +62,8 @@ fn fault_violation(fault: &CallFault) -> Violation {
 /// Check the arguments and the results of the call `node` against the signature of `callee`.
 fn arguments(stage: &StageInfo<Squin>, node: Statement, callee: &Callee<'_>, report: &mut Report) {
     let signature = callee.signature;
-    let ty = |value: SSAValue| *value.expect_info(stage).ty();
-    let named = |value: SSAValue| super::Named {
-        value,
-        name: query::name(stage, value),
-    };
+    let view = super::program::Program::new(stage);
+    let ty = |value: SSAValue| view.ty(value);
     let arguments: Vec<SSAValue> = node.arguments(stage).copied().collect();
     let results: Vec<SSAValue> = node.results(stage).map(|result| (*result).into()).collect();
     let returns = signature.ret().returns();
@@ -77,6 +74,7 @@ fn arguments(stage: &StageInfo<Squin>, node: Statement, callee: &Callee<'_>, rep
     for ((values, types, into_value), count) in sides.into_iter().zip(callee.counts(stage, node)) {
         if count.expected != count.found {
             report.add(Violation::Arity {
+                statement: view.site(node),
                 expected: count.expected,
                 found: count.found,
             });
@@ -91,7 +89,7 @@ fn arguments(stage: &StageInfo<Squin>, node: Statement, callee: &Callee<'_>, rep
             if !ok {
                 let (found, expected) = (ty(*value), declared.to_string());
                 report.add(Violation::Type {
-                    value: named(*value),
+                    value: view.named(*value),
                     found,
                     expected,
                 });

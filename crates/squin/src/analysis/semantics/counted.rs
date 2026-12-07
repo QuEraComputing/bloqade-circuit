@@ -1,9 +1,10 @@
 //! Give the counted `for` its forward rule and the frame that runs its graph.
 //!
-//! The frame follows Kirin's `AbstractScfForFrame`. While the analysis knows
-//! the index and the end, it runs the graph once for each index, so a borrow
-//! at the index finds its element. Once it does not know them, it joins the
-//! runs until the entry facts stop changing.
+//! The frame follows Kirin's `AbstractScfForFrame`. After each run, the frame
+//! joins the entry facts of the next run into the entry facts of the runs
+//! before. The index is a constant on the first run and `Top` from the second
+//! run on, so a borrow at the loop index has no fixed qubit. The frame stops
+//! when the entry facts stop changing.
 
 use std::marker::PhantomData;
 
@@ -19,7 +20,7 @@ use kirin_scf::ForLoopValue;
 
 use crate::ir::dialects::control::For;
 
-/// Push a frame that runs the graph once for each index that the analysis can follow.
+/// Push a frame that runs the graph until its entry facts stop changing.
 impl<I> Interpretable<I, ForwardEval> for For
 where
     I: SparseForwardInterp,

@@ -1,6 +1,6 @@
 use std::fmt;
 
-use kirin::prelude::{DiGraph, SSAValue};
+use kirin::prelude::{DiGraph, SSAValue, Statement};
 
 use crate::ir::types::SquinType;
 
@@ -33,6 +33,19 @@ impl fmt::Display for Named {
     }
 }
 
+/// Hold a statement with its description in the program text, such as `the statement that defines %r1`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Site {
+    pub statement: Statement,
+    pub name: String,
+}
+
+impl fmt::Display for Site {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.name)
+    }
+}
+
 /// Describe one place where a program breaks a verifier rule.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
@@ -49,12 +62,20 @@ pub enum Violation {
         found: SquinType,
         expected: String,
     },
-    #[error("A statement passes {found} values where {expected} must arrive.")]
-    Arity { expected: usize, found: usize },
+    #[error("At {statement}, {found} values arrive where {expected} must arrive.")]
+    Arity {
+        statement: Site,
+        expected: usize,
+        found: usize,
+    },
     #[error(
-        "A loop has {results} results, and its graph carries {carried} edge ports. Give the loop one result for each carried edge port."
+        "At {statement}, the loop has {results} results, and its graph carries {carried} edge ports. Give the loop one result for each carried edge port."
     )]
-    Carried { carried: usize, results: usize },
+    Carried {
+        statement: Site,
+        carried: usize,
+        results: usize,
+    },
     #[error("{value} has the linear type {ty} and {uses} uses.")]
     Uses {
         value: Named,

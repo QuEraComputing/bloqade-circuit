@@ -7,7 +7,7 @@
 /// Give the result of each listed statement a value that the domain does not track.
 ///
 /// A measurement outcome is known only when the program runs, and the
-/// address domain tracks no array.
+/// address domain tracks no classical tensor.
 macro_rules! untracked {
     ($($statement:ty => $result:ident),+ $(,)?) => {$(
         impl<I> kirin_interpreter::dialect::Interpretable<I, kirin_interpreter::dialect::ForwardEval> for $statement

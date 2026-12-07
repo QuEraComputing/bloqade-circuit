@@ -552,11 +552,13 @@ fn a_for_with_an_edge_port_that_no_result_carries_fails() {
             found.as_slice(),
             [Violation::Carried {
                 carried: 2,
-                results: 1
+                results: 1,
+                ..
             }]
         ),
         "{found:?}"
     );
+    assert!(found[0].to_string().contains("%a3"), "{}", found[0]);
 }
 
 #[test]

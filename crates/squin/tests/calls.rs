@@ -76,11 +76,15 @@ fn a_call_with_the_wrong_argument_type_or_result_count_fails() {
             v,
             Violation::Arity {
                 expected: 1,
-                found: 2
+                found: 2,
+                ..
             }
         )),
         "{found:?}"
     );
+    let named =
+        |v: &Violation| matches!(v, Violation::Arity { .. }) && v.to_string().contains("%q1");
+    assert!(found.iter().any(named), "{found:?}");
 }
 
 #[test]
@@ -116,7 +120,8 @@ fn a_kernel_must_yield_one_value_for_each_element_of_its_tuple() {
             v,
             Violation::Arity {
                 expected: 2,
-                found: 1
+                found: 1,
+                ..
             }
         )),
         "{found:?}"

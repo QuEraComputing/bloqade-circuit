@@ -14,46 +14,46 @@ use crate::ir::dialects::register::Pack;
 use crate::ir::macros::no_threads;
 use crate::ir::types::{Element, Length, Shape, SquinType};
 
-/// Form an array that holds `values` in operand order.
+/// Form a tensor that holds `values` in operand order.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "$tensor.new {values} -> {array:type}")]
+#[chumsky(format = "$tensor.new {values} -> {tensor:type}")]
 pub struct New {
     pub values: Vec<SSAValue>,
-    pub array: ResultValue,
+    pub tensor: ResultValue,
 }
 
-/// Return the element of `array` at `index`.
+/// Return the element of `tensor` at `index`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "$tensor.get {array}, {index} -> {element:type}")]
+#[chumsky(format = "$tensor.get {tensor}, {index} -> {element:type}")]
 pub struct Get {
-    pub array: SSAValue,
+    pub tensor: SSAValue,
     pub index: SSAValue,
     pub element: ResultValue,
 }
 
-/// Return a copy of `array` whose element at `index` is `value`.
+/// Return a copy of `tensor` whose element at `index` is `value`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "$tensor.set {array}, {index}, {value} -> {array_out:type}")]
+#[chumsky(format = "$tensor.set {tensor}, {index}, {value} -> {tensor_out:type}")]
 pub struct Set {
-    pub array: SSAValue,
+    pub tensor: SSAValue,
     pub index: SSAValue,
     pub value: SSAValue,
-    pub array_out: ResultValue,
+    pub tensor_out: ResultValue,
 }
 
-/// Return the number of elements of `array`.
+/// Return the number of elements of `tensor`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "$tensor.len {array}")]
+#[chumsky(format = "$tensor.len {tensor}")]
 pub struct Len {
-    pub array: SSAValue,
+    pub tensor: SSAValue,
     #[kirin(type = SquinType::Number(ArithType::I64))]
     pub length: ResultValue,
 }
@@ -98,8 +98,8 @@ impl New {
                 (pack.id, pack.register)
             }
             _ => {
-                let array = New::new(builder, values);
-                (array.id, array.array)
+                let new = New::new(builder, values);
+                (new.id, new.tensor)
             }
         };
         builder.ssa_arena_mut()[SSAValue::from(result)].set_ty(SquinType::tensor(element, shape));

@@ -31,17 +31,17 @@ fn element<C: TypeCheck>(typing: &mut C, value: SSAValue) -> Option<Element> {
     }
 }
 
-/// Check that each value fits the element type and that the array has one element for each value.
+/// Check that each value fits the element type and that the tensor has one element for each value.
 impl Typed for New {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        let Some(element) = element(typing, self.array.into()) else {
+        let Some(element) = element(typing, self.tensor.into()) else {
             return;
         };
         typing.each(self.values.iter().copied(), element.ty());
-        if let Some(tensor) = typing.ty(self.array.into()).as_tensor()
+        if let Some(tensor) = typing.ty(self.tensor.into()).as_tensor()
             && !tensor.shape.accepts_size(self.values.len() as u64)
         {
-            typing.fail(self.array, "a tensor with one position per input value");
+            typing.fail(self.tensor, "a tensor with one position per input value");
         }
     }
 }
@@ -49,26 +49,26 @@ impl Typed for New {
 impl Typed for Get {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         typing.expect(self.index, SquinType::Number(ArithType::I64));
-        if let Some(element) = element(typing, self.array) {
+        if let Some(element) = element(typing, self.tensor) {
             typing.exact(self.element, element.ty());
         }
     }
 }
 
-/// Check that the value fits the element type and that the new array has the type of the old one.
+/// Check that the value fits the element type and that the new tensor has the type of the old one.
 impl Typed for Set {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         typing.expect(self.index, SquinType::Number(ArithType::I64));
-        if let Some(element) = element(typing, self.array) {
+        if let Some(element) = element(typing, self.tensor) {
             typing.expect(self.value, element.ty());
-            typing.exact(self.array_out, typing.ty(self.array));
+            typing.exact(self.tensor_out, typing.ty(self.tensor));
         }
     }
 }
 
 impl Typed for Len {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        element(typing, self.array);
+        element(typing, self.tensor);
         typing.expect(self.length, SquinType::Number(ArithType::I64));
     }
 }

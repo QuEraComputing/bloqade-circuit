@@ -212,7 +212,8 @@ Each squin statement has a `ForwardEval` rule that is generic over the value dom
 Kirin's own dialects supply the rules for constants, arithmetic, comparisons and bitwise statements.
 The engine enters a kernel graph through its call.
 An `if` pushes a `BranchFrame`, a `for` pushes a `CountedFrame`, and a `while` pushes a `WhileFrame`, and each frame runs graph frames.
-The `CountedFrame` steps the index while it knows the bounds, so a borrow at the index finds its element.
+The `CountedFrame` joins the entry facts of each new run into the entry facts of the runs before, until they stop changing.
+The index is a constant on the first run and `Top` after it, so a borrow at the loop index has no fixed qubit.
 
 `analysis::address` finds the qubit that each wire carries.
 `address::analyze(&program, "kernel", "main")` returns an `Addresses` value, and `addresses.of(value)` returns the fact of one SSA value.

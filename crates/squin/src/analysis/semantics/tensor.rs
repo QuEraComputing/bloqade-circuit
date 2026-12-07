@@ -13,9 +13,9 @@ use crate::analysis::QuantumValue;
 use crate::ir::dialects::tensor::{Get, Len, New, Offset, Set, TensorUpdate};
 
 untracked!(
-    New => array,
+    New => tensor,
     Get => element,
-    Set => array_out,
+    Set => tensor_out,
     Len => length,
 );
 

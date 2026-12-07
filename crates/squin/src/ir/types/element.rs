@@ -30,7 +30,7 @@ impl Element {
         }
     }
 
-    /// Return the element type for values of type `ty`, or `None` if an array cannot hold them.
+    /// Return the element type for values of type `ty`, or `None` if a tensor cannot hold them.
     pub fn of(ty: SquinType) -> Option<Self> {
         match ty {
             SquinType::Wire => Some(Element::Wire),
