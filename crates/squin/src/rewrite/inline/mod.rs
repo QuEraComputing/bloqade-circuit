@@ -12,7 +12,7 @@ mod check;
 use kirin::prelude::*;
 
 use crate::ir::Program;
-use crate::ir::{Language, Squin, SquinStage, query};
+use crate::ir::{Language, Squin, SquinStage, calls, query};
 
 /// Tell why the inline pass stopped.
 #[derive(Debug, thiserror::Error)]
@@ -94,14 +94,9 @@ fn replace(
     graph: DiGraph,
 ) -> Result<(), InlineError> {
     let stage = rewriter.stage();
-    let Some(target) = call.definition(stage).call() else {
-        return Ok(());
-    };
-    let unnamed = || InlineError::UnknownCallee("a call that names no function".into());
-    let callee = query::callee(stage, target).ok_or_else(unnamed)?;
-    let Some((_, body)) = query::resolve_kernel(stage, functions, &callee)? else {
-        return Err(InlineError::UnknownCallee(format!("@{callee}")));
-    };
+    let callee =
+        calls::resolve(stage, functions, call).map_err(|fault| InlineError::from_fault(&fault))?;
+    let body = callee.body;
     let arguments: Vec<SSAValue> = call.arguments(stage).copied().collect();
     let results: Vec<SSAValue> = call.results(stage).map(|r| (*r).into()).collect();
     let order = query::graph_order(stage, body).ok_or(InlineError::Cycle)?;

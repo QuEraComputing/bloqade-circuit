@@ -4,13 +4,11 @@
 //! signature of the callee lives in the program, so this check reads the
 //! whole program. It runs apart from `verify`, which reads one stage.
 
-use std::collections::HashMap;
-
 use kirin::prelude::*;
 
 use super::type_check::fits;
 use super::violation::{Report, Violation};
-use crate::ir::types::SquinType;
+use crate::ir::calls::{self, CallFault, Callee};
 use crate::ir::{Language, Program, SquinStage, query};
 
 /// Check every call of the stage `stage` and return each violation.
@@ -32,42 +30,15 @@ pub fn calls(program: &Program, stage: &str) -> Result<(), Vec<Violation>> {
 
 fn check<L: Language>(program: &Program, stage: &StageInfo<L>) -> Result<(), Vec<Violation>> {
     let functions = query::named_functions(program, stage);
+    let sites = calls::call_sites(stage, &functions);
     let mut report = Report::default();
-    let mut edges: HashMap<String, Vec<String>> = HashMap::new();
-    for (caller, id) in &functions {
-        let roots = query::live(id.expect_info(stage))
-            .into_iter()
-            .filter_map(|spec| query::kernel_graph(stage, *spec.definition()));
-        for graph in roots.flat_map(|root| query::nested_graphs(stage, root)) {
-            for node in graph.expect_info(stage).nodes() {
-                let Some(call) = node.definition(stage).call() else {
-                    continue;
-                };
-                let Some(callee) = query::callee(stage, call) else {
-                    report.add(Violation::UnknownCallee {
-                        callee: "a call that names no function".into(),
-                    });
-                    continue;
-                };
-                let signature = match query::resolve_kernel(stage, &functions, &callee) {
-                    Ok(Some((signature, _))) => signature,
-                    Ok(None) => {
-                        report.add(Violation::UnknownCallee {
-                            callee: format!("@{callee}"),
-                        });
-                        continue;
-                    }
-                    Err(error) => {
-                        report.add(error.into());
-                        continue;
-                    }
-                };
-                arguments(stage, node, signature, &mut report);
-                edges.entry(caller.clone()).or_default().push(callee);
-            }
+    for site in &sites {
+        match &site.callee {
+            Ok(callee) => arguments(stage, site.node, callee, &mut report),
+            Err(fault) => report.add(fault_violation(fault)),
         }
     }
-    for function in cycles(&edges) {
+    for function in calls::recursive(&sites) {
         report.add(Violation::Recursion {
             function: format!("@{function}"),
         });
@@ -75,13 +46,27 @@ fn check<L: Language>(program: &Program, stage: &StageInfo<L>) -> Result<(), Vec
     report.finish()
 }
 
-/// Check the arguments and the results of the call `node` against `signature`.
+/// Turn the reason that a call selects no kernel into a violation.
+fn fault_violation(fault: &CallFault) -> Violation {
+    match fault {
+        CallFault::Unnamed => Violation::UnknownCallee {
+            callee: "a call that names no function".into(),
+        },
+        CallFault::Unknown(name) => Violation::UnknownCallee {
+            callee: format!("@{name}"),
+        },
+        CallFault::Ambiguous(error) => error.clone().into(),
+    }
+}
+
+/// Check the arguments and the results of the call `node` against the signature of `callee`.
 fn arguments<L: Language>(
     stage: &StageInfo<L>,
     node: Statement,
-    signature: &Signature<SquinType>,
+    callee: &Callee<'_>,
     report: &mut Report,
 ) {
+    let signature = callee.signature;
     let ty = |value: SSAValue| *value.expect_info(stage).ty();
     let named = |value: SSAValue| super::Named {
         value,
@@ -90,14 +75,15 @@ fn arguments<L: Language>(
     let arguments: Vec<SSAValue> = node.arguments(stage).copied().collect();
     let results: Vec<SSAValue> = node.results(stage).map(|result| (*result).into()).collect();
     let returns = signature.ret().returns();
-    for (values, types, into_value) in [
+    let sides = [
         (&arguments, signature.params().to_vec(), true),
         (&results, returns, false),
-    ] {
-        if values.len() != types.len() {
+    ];
+    for ((values, types, into_value), count) in sides.into_iter().zip(callee.counts(stage, node)) {
+        if count.expected != count.found {
             report.add(Violation::Arity {
-                expected: types.len(),
-                found: values.len(),
+                expected: count.expected,
+                found: count.found,
             });
             continue;
         }
@@ -117,29 +103,4 @@ fn arguments<L: Language>(
             }
         }
     }
-}
-
-/// Return each function that reaches itself through `edges`, once.
-fn cycles(edges: &HashMap<String, Vec<String>>) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    for start in edges.keys() {
-        let mut stack: Vec<&String> = edges
-            .get(start)
-            .map(|next| next.iter().collect())
-            .unwrap_or_default();
-        let mut seen: Vec<&String> = Vec::new();
-        while let Some(function) = stack.pop() {
-            if function == start {
-                found.push(start.clone());
-                break;
-            }
-            if seen.contains(&function) {
-                continue;
-            }
-            seen.push(function);
-            stack.extend(edges.get(function).into_iter().flatten());
-        }
-    }
-    found.sort();
-    found
 }

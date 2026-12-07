@@ -5,6 +5,7 @@
 //! combines the dialects with the Kirin statements into one language, and
 //! `SquinStage` holds one stage of a program.
 
+pub(crate) mod calls;
 pub mod dialects;
 mod language;
 pub(crate) mod macros;
