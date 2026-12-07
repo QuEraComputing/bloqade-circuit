@@ -128,11 +128,19 @@ impl Typed for TensorUpdate {
             }
         }
         let count = self.cells().len();
-        typing.arity(count, typing.edge_port_count(self.body));
+        let extra = self.inputs.len();
+        typing.arity(extra, self.outputs.len());
+        typing.arity(count + extra, typing.edge_port_count(self.body));
+        let element = tensor.element.ty();
+        let outer: Vec<_> = self.inputs.iter().map(|input| typing.ty(*input)).collect();
+        for (input, output) in self.inputs.iter().zip(&self.outputs) {
+            typing.exact(*output, typing.ty(*input));
+        }
         for values in [typing.ports(self.body), typing.graph_yields(self.body)] {
-            typing.arity(count, values.len());
-            for value in values {
-                typing.exact(value, tensor.element.ty());
+            typing.arity(count + extra, values.len());
+            let expected = std::iter::repeat_n(element, count).chain(outer.iter().copied());
+            for (value, ty) in values.into_iter().zip(expected) {
+                typing.exact(value, ty);
             }
         }
     }

@@ -123,7 +123,7 @@ The example injects an `rz` rotation. It repeats the attempt until the ancilla r
 
 ## 6. Tensors
 
-A tensor has a shape, and its last axis varies fastest. `tensor.update` runs a graph on selected cells and writes each yield back to its cell. The other cells pass through unchanged.
+A tensor has a shape, and its last axis varies fastest. `tensor.update` runs a graph on selected cells and writes each yield back to its cell. The other cells pass through unchanged. Extra operands in parentheses become ports after the cell ports, and the yields after the cell yields become extra results, so a body can use an ancilla.
 
 ```
 %grid = alloc_register %size -> Tensor[Wire; 2, 3];
@@ -144,8 +144,10 @@ pub struct TensorUpdate {
     pub tensor: SSAValue,
     pub indices: Vec<SSAValue>,   // the cells, flattened in axis order
     pub shape: Shape,
+    pub inputs: Vec<SSAValue>,    // the extra wires, such as an ancilla
     pub body: DiGraph,
     pub result: ResultValue,
+    pub outputs: Vec<ResultValue>, // one for each extra wire
 }
 ```
 

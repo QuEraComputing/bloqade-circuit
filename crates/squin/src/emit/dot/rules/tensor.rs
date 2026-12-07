@@ -1,4 +1,7 @@
 //! Draw `tensor.update` as a box around its graph.
+//!
+//! An extra input enters the graph like a cell, and an extra result
+//! continues from the yield at its position.
 
 use kirin_interpreter::dialect::Interpretable;
 
@@ -30,6 +33,10 @@ impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for TensorUpdate {
                     Some(offset.to_string())
                 })
                 .collect();
+            for (port, input) in ports.iter().skip(keys.len()).zip(&self.inputs) {
+                let source = emitter.source(*input);
+                emitter.sources.insert(*port, source);
+            }
             for ((port, label), key) in ports.into_iter().zip(&labels).zip(&keys) {
                 let from = key
                     .as_ref()
@@ -40,20 +47,26 @@ impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for TensorUpdate {
             }
             emitter.graph(self.body)?;
             let yields = query::yields(emitter.program, self.body);
+            let (yields, extra) = yields.split_at(keys.len().min(yields.len()));
+            for (output, value) in self.outputs.iter().zip(extra) {
+                let source = emitter.source(*value);
+                emitter.sources.insert((*output).into(), source);
+            }
             if keys.iter().all(Option::is_some) {
-                for (value, key) in yields.into_iter().zip(keys.into_iter().flatten()) {
-                    tensor.put(key, emitter.source(value).all());
+                for (value, key) in yields.iter().zip(keys.into_iter().flatten()) {
+                    tensor.put(key, emitter.source(*value).all());
                 }
             } else {
                 let mut from = tensor.all();
-                from.extend(emitter.union(&yields));
+                from.extend(emitter.union(yields));
                 tensor = Source::new(tensor.text, from);
             }
             emitter.sources.insert(self.result.into(), tensor);
             return Ok(());
         }
         let (cluster, tail) = emitter.boxed(OUTER, |emitter, _| {
-            let inputs = vec![self.tensor; ports.len()];
+            let mut inputs = vec![self.tensor; labels.len()];
+            inputs.extend(&self.inputs);
             let nodes = emitter.enter(self.body, &inputs, false);
             for (cell, port) in self.cells().zip(nodes) {
                 for index in cell {
@@ -75,13 +88,19 @@ impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for TensorUpdate {
                 tail,
             ))
         })?;
+        let results: Vec<_> = std::iter::once(self.result)
+            .chain(self.outputs.iter().copied())
+            .map(Into::into)
+            .collect();
+        let mut texts = vec![tensor.text];
+        texts.extend(self.inputs.iter().map(|input| emitter.text(*input)));
         emitter.leave_box(
-            &[self.result.into()],
+            &results,
             Anchor {
                 node: tail,
                 cluster: Some(cluster),
             },
-            vec![tensor.text],
+            texts,
         );
         Ok(())
     }

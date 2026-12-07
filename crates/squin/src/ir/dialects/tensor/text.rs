@@ -1,4 +1,7 @@
 //! Parse and print `tensor.update`, whose cells group their coordinates in tuples.
+//!
+//! The extra inputs follow the cells in parentheses, and the extra results
+//! follow the tensor result: `tensor.update %r [(%i)] (%a) do ... -> T, Wire`.
 
 use super::*;
 use kirin::parsers::chumsky::prelude::*;
@@ -32,12 +35,16 @@ impl<'t> HasParser<'t> for CellNames {
 /// Parse the tuple boundaries before packing the coordinates into Kirin's operand list.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser)]
 #[kirin(type = SquinType)]
-#[chumsky(format = "$tensor.update {tensor} {cells} do {body} -> {result:type}")]
+#[chumsky(
+    format = "$tensor.update {tensor} {cells}[ ({inputs})] do {body} -> {result:type}[, {outputs:type}]"
+)]
 pub struct UpdateSyntax {
     tensor: SSAValue,
     cells: CellNames,
+    inputs: Vec<SSAValue>,
     body: DiGraph,
     result: ResultValue,
+    outputs: Vec<ResultValue>,
 }
 
 impl<'t> HasDialectParser<'t> for TensorUpdate {
@@ -85,8 +92,16 @@ impl<'t, L: Dialect<Type = SquinType>, A: Clone + PartialEq + 't> HasDialectEmit
             .into_iter()
             .map(|names| resolve(names, ctx))
             .collect::<Result<Vec<_>, _>>()?;
-        Self::from_cells(syntax.tensor, shape, cells, syntax.body, syntax.result)
-            .map_err(EmitError::Custom)
+        let extra = (syntax.inputs, syntax.outputs);
+        Self::from_cells(
+            syntax.tensor,
+            shape,
+            cells,
+            syntax.body,
+            syntax.result,
+            extra,
+        )
+        .map_err(EmitError::Custom)
     }
 }
 
@@ -113,15 +128,26 @@ impl PrettyPrint for TensorUpdate {
             .chain(["tensor.update"])
             .collect::<Vec<_>>()
             .join(".");
+        let inputs = match self.inputs.is_empty() {
+            true => doc.nil(),
+            false => {
+                let names = self.inputs.iter().map(|v| doc.print_ssa_ref(*v));
+                doc.text(" (") + doc.intersperse(names, doc.text(", ")) + doc.text(")")
+            }
+        };
+        let types = std::iter::once(self.result)
+            .chain(self.outputs.iter().copied())
+            .map(|result| doc.print_ssa_type(result));
         doc.text(name)
             + doc.space()
             + doc.print_ssa_ref(self.tensor)
             + doc.space()
             + cells
+            + inputs
             + doc.text(" do ")
             + doc.print_digraph(&self.body)
             + doc.text(" -> ")
-            + doc.print_ssa_type(self.result)
+            + doc.intersperse(types, doc.text(", "))
     }
 }
 

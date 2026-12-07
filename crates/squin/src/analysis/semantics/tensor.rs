@@ -37,7 +37,7 @@ where
     }
 }
 
-/// Keep the input tensor while the body computes the selected elements.
+/// Keep the input tensor while the body computes the selected elements and the extra values.
 pub struct TensorUpdateFrame<V, E> {
     body: Option<AbstractDiGraphFrame<V, E>>,
     tensor: V,
@@ -59,9 +59,11 @@ where
                 Ok(I::Value::tensor_offset(self.shape, &values.0))
             })
             .collect::<Result<Product<_>, I::Error>>()?;
+        let extra = interp.read_many(&self.inputs)?;
         let elements = indices
             .iter()
             .map(|index| I::Value::element(&tensor, index))
+            .chain(extra.0)
             .collect();
         let body = AbstractDiGraphFrame::new(interp.stage(), interp.index(), self.body, elements);
         let frame = TensorUpdateFrame {
@@ -71,7 +73,10 @@ where
         };
         Ok(SparseForwardEffect::Push {
             frame: frame.into(),
-            results: [self.result.into()].into_iter().collect(),
+            results: std::iter::once(self.result)
+                .chain(self.outputs.iter().copied())
+                .map(Into::into)
+                .collect(),
         })
     }
 }
@@ -112,17 +117,22 @@ where
             .into());
         };
         let result = if let Some(values) = yields {
-            if values.len() != self.indices.len() {
+            if values.len() < self.indices.len() {
                 return Err(InterpreterError::Custom(
                     "The tensor update needs one yield per index.",
                 )
                 .into());
             }
+            let (cells, extra) = values.0.split_at(self.indices.len());
             let mut tensor = self.tensor;
-            for (index, value) in self.indices.iter().zip(values.iter()) {
+            for (index, value) in self.indices.iter().zip(cells) {
                 tensor = V::replaced(&tensor, index, value.clone()).0;
             }
-            Some([tensor].into_iter().collect())
+            Some(
+                std::iter::once(tensor)
+                    .chain(extra.iter().cloned())
+                    .collect(),
+            )
         } else {
             None
         };
