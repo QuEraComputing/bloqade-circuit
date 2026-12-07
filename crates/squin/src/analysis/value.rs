@@ -5,8 +5,8 @@ use kirin::prelude::Statement;
 /// Give the squin forward rules the values of qubits and registers.
 ///
 /// A gate needs no operation here, because its output wire carries the qubit
-/// of its input wire. The verifier proves that a `release` returns the borrowed
-/// qubit to its element, so a borrow and a release leave a register unchanged.
+/// of its input wire. A `borrow` gives its slot the index of the element, and
+/// the matching `release` puts the returned qubit at that index.
 pub trait QuantumValue: Sized {
     /// Return the qubit at `offset` of the allocation `site`.
     ///
@@ -22,6 +22,12 @@ pub trait QuantumValue: Sized {
 
     /// Put `wire` at `index` of `register`, and return the new register and the old qubit.
     fn replaced(register: &Self, index: &Self, wire: Self) -> (Self, Self);
+
+    /// Put the qubit of `wire` at the index that `slot` holds, and return the new register.
+    ///
+    /// If the domain does not know the index, the result is `register`. The
+    /// ppvm emitter then checks that `wire` is the wire that this slot lent.
+    fn released(register: &Self, slot: &Self, wire: Self) -> Self;
 
     /// Return the register that holds `wires` in order.
     fn packed(wires: Vec<Self>) -> Self;

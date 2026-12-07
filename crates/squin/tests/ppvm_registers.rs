@@ -196,3 +196,39 @@ mod bytecode {
         assert_eq!(outcomes, [One, One, Zero]);
     }
 }
+
+#[cfg(feature = "ppvm")]
+#[test]
+fn a_release_into_the_other_slot_moves_the_qubit_to_that_element() {
+    use ppvm_vihaco::measurements::MeasurementOutcome::{One, Zero};
+    // `x` flips the qubit of element 0, and the qubit then goes back into element 1.
+    let body = "%two = constant 2 -> Int; %zero = constant 0 -> Int; %one = constant 1 -> Int;
+        %r0 = alloc_register %two -> Tensor[Wire; 2];
+        %r1, %sa, %a = borrow %r0, %zero -> Tensor[Wire; 2; lent=1];
+        %r2, %sb, %b = borrow %r1, %one -> Tensor[Wire; 2; lent=2];
+        %a1 = x %a;
+        %r3 = release %r2, %sa, %b -> Tensor[Wire; 2; lent=1];
+        %r4 = release %r3, %sb, %a1 -> Tensor[Wire; 2];
+        %r5, %m = measure_register %r4 -> Tensor[Wire; 2], Tensor[MeasurementResult; 2];
+        free_register %r5; yield %zero;";
+    assert_eq!(common::ppvm::run(&common::kernel("", body)), [Zero, One]);
+}
+
+#[test]
+fn the_emitter_rejects_a_swap_of_a_run_time_element_and_a_known_element() {
+    let body = "%three = constant 3 -> Int; %zero = constant 0 -> Int; %one = constant 1 -> Int;
+        %two = constant 2 -> Int;
+        %r0 = alloc_register %three -> Tensor[Wire; 3];
+        %r5 = for %zero..%two step %one (%r0) do digraph ^body(%i: Int, %r: Tensor[Wire; 3]) {
+          %k = constant 2 -> Int;
+          %r1, %sa, %a = borrow %r, %i -> Tensor[Wire; 3; lent=1];
+          %r2, %sb, %b = borrow %r1, %k -> Tensor[Wire; 3; lent=2];
+          %r3 = release %r2, %sa, %b -> Tensor[Wire; 3; lent=1];
+          %r4 = release %r3, %sb, %a -> Tensor[Wire; 3];
+          yield %r4;
+        } -> Tensor[Wire; 3];
+        free_register %r5; yield %zero;";
+    // The emitter cannot follow the qubits after the swap, so it rejects the kernel.
+    let result = squin::emit::ppvm::emit(&common::kernel("", body), "kernel", "main");
+    assert!(result.is_err(), "{result:?}");
+}

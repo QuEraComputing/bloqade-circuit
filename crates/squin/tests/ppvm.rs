@@ -200,3 +200,21 @@ mod bytecode {
         assert_eq!(run(super::THREE_FLIPS), [MeasurementOutcome::One]);
     }
 }
+
+#[cfg(feature = "ppvm")]
+#[test]
+fn an_arm_never_takes_the_index_of_a_qubit_that_only_the_other_arm_frees() {
+    use ppvm_vihaco::measurements::MeasurementOutcome::{One, Zero};
+    // The then arm frees `%b`. The else arm must give `%m` a new index, because `%b` is still
+    // live there. A shared index would reset `%b` to zero before the `cx`.
+    let body = "%z = alloc; %z1, %mz = measure %z; free %z1; %c = is_one %mz;
+        %q0 = alloc; %b0 = alloc; %b1 = x %b0;
+        %q2 = if %c (%q0, %b1) then digraph ^t(%a: Wire, %b: Wire) {
+          free %b; yield %a;
+        } else digraph ^e(%a: Wire, %b: Wire) {
+          %m = alloc; %m1, %b2 = cx %m, %b; %b3, %mb = measure %b2;
+          free %b3; free %m1; yield %a;
+        } -> Wire;
+        free %q2; %n = constant 0 -> Int; yield %n;";
+    assert_eq!(common::ppvm::run(&common::kernel("", body)), [Zero, One]);
+}

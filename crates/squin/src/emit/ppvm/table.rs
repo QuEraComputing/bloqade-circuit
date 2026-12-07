@@ -1,9 +1,9 @@
 //! Lend a register element at an index that the program computes at run time.
 //!
 //! The emitter handles such a `borrow` with a register table: a vihaco heap
-//! array that holds the qubit index of each element. A run-time `borrow` and
-//! its `release` never change which qubit sits at which element, so the
-//! table of a register is a constant. The emitter therefore builds each
+//! array that holds the qubit index of each element. The `release` rule
+//! rejects a run-time release of a wire that another slot lent, so each
+//! qubit goes back to its own element and the table of a register is a constant. The emitter therefore builds each
 //! distinct table once, in the prologue of `@main`, and a `borrow` in a loop
 //! reads it on every run.
 

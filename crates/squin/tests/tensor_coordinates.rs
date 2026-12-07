@@ -50,7 +50,7 @@ fn the_verifier_rejects_axis_overflow_and_duplicate_cells() {
 }
 
 #[test]
-fn computed_aliases_fail_before_static_emission() {
+fn the_ppvm_emitter_rejects_two_coordinates_that_select_one_cell() {
     let text = GRID
         .replace(
             "%one = constant 1 -> Int;",
@@ -58,7 +58,6 @@ fn computed_aliases_fail_before_static_emission() {
         )
         .replace("(%one, %zero)", "(%one, %two)");
     let program = common::check(&text).unwrap();
-    #[cfg(feature = "ppvm")]
     assert!(
         squin::emit::ppvm::emit(&program, "kernel", "main")
             .unwrap_err()

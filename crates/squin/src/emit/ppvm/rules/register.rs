@@ -6,12 +6,15 @@
 //! elements writes nothing.
 
 use crate::emit::ppvm::locals::Kind;
+use kirin::prelude::*;
 use kirin_interpreter::dialect::Interpretable;
 
 use crate::analysis::address::Address;
 use crate::emit::ppvm::operand::Operand;
 use crate::emit::ppvm::{EmitPpvm, PpvmEmitter, PpvmError};
+use crate::ir::Squin;
 use crate::ir::dialects::register::*;
+use crate::ir::traits::Threads;
 
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for AllocRegister {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
@@ -56,6 +59,47 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Borrow {
     }
 }
 
+/// Reject a `release` at a run-time index that returns a wire that another slot lent.
+///
+/// The register table of a run-time `borrow` stays a constant only if each
+/// qubit goes back to its own element. At a known index, the address
+/// analysis already follows the qubit to its new element. The check follows
+/// the wire back through gates and channels only. A wire that comes out of
+/// an `if` or a loop passes the check.
+impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Release {
+    fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
+        if matches!(emitter.addresses.of(self.slot), Address::Int(_)) {
+            return Ok(());
+        }
+        match lender(emitter.program, self.wire) {
+            Some(borrow) if SSAValue::from(borrow.slot) != self.slot => {
+                Err(PpvmError::Unsupported(
+                    "a `release` at a run-time index of a wire that another slot lent".into(),
+                ))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Follow `wire` back through the gates that continue it, and return the `borrow` that lent it.
+fn lender(stage: &StageInfo<Squin>, mut wire: SSAValue) -> Option<Borrow> {
+    loop {
+        let SSAKind::Result(statement, _) = *wire.expect_info(stage).kind() else {
+            return None;
+        };
+        let definition = statement.definition(stage);
+        if let Squin::Register(RegisterOp::Borrow(borrow)) = definition {
+            return (SSAValue::from(borrow.wire) == wire).then(|| borrow.clone());
+        }
+        let pairs = definition.threads();
+        wire = pairs
+            .iter()
+            .find(|(_, out)| SSAValue::from(*out) == wire)?
+            .0;
+    }
+}
+
 /// Check that the analysis knows the index and the qubit of the moved element.
 ///
 /// A `replace` changes which qubits a register holds, and the emitter frees
@@ -92,4 +136,4 @@ macro_rules! regroup {
     )+};
 }
 
-regroup!(Pack, Split, Join, Release);
+regroup!(Pack, Split, Join);

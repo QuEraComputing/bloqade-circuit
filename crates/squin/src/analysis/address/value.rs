@@ -1,6 +1,6 @@
 //! Define the address lattice and its quantum operations.
 
-use kirin::prelude::{HasBottom, HasTop, Lattice, Statement, Widen};
+use kirin::prelude::Statement;
 
 use crate::analysis::QuantumValue;
 
@@ -62,47 +62,6 @@ impl Address {
     }
 }
 
-impl Lattice for Address {
-    fn join(&self, other: &Self) -> Self {
-        match (self, other) {
-            (Address::Bottom, fact) | (fact, Address::Bottom) => fact.clone(),
-            (left, right) if left == right => left.clone(),
-            _ => Address::Top,
-        }
-    }
-
-    fn meet(&self, other: &Self) -> Self {
-        match (self, other) {
-            (Address::Top, fact) | (fact, Address::Top) => fact.clone(),
-            (left, right) if left == right => left.clone(),
-            _ => Address::Bottom,
-        }
-    }
-
-    fn is_subseteq(&self, other: &Self) -> bool {
-        self.join(other) == *other
-    }
-}
-
-impl HasBottom for Address {
-    fn bottom() -> Self {
-        Address::Bottom
-    }
-}
-
-impl HasTop for Address {
-    fn top() -> Self {
-        Address::Top
-    }
-}
-
-/// Widen by joining, because the flat lattice has a finite height.
-impl Widen for Address {
-    fn widen(&self, other: &Self) -> Self {
-        self.join(other)
-    }
-}
-
 impl QuantumValue for Address {
     fn tensor_offset(shape: crate::Shape, coordinates: &[Self]) -> Self {
         let values: Option<Vec<_>> = coordinates.iter().map(Address::integer).collect();
@@ -143,6 +102,17 @@ impl QuantumValue for Address {
             }
             (Some((qubits, position)), _) => (Address::Top, Address::Wire(qubits[position])),
             (None, _) => (Address::Top, Address::Top),
+        }
+    }
+
+    fn released(register: &Self, slot: &Self, wire: Self) -> Self {
+        match (Address::position(register, slot), wire) {
+            (Some((mut qubits, position)), Address::Wire(qubit)) => {
+                qubits[position] = qubit;
+                Address::Register(qubits)
+            }
+            (Some(_), _) => Address::Top,
+            (None, _) => register.clone(),
         }
     }
 

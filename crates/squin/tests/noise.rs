@@ -141,3 +141,21 @@ fn a_certain_xx_error_flips_both_and_a_certain_correlated_loss_loses_both() {
     let lose = format!("{start} %a7, %b7 = correlated_loss(%one) %a, %b -> Wire, Wire; {measured}");
     assert_eq!(common::ppvm::run(&common::kernel("", &lose)), [Lost, Lost]);
 }
+
+#[cfg(feature = "ppvm")]
+#[test]
+fn depolarize_flips_a_qubit_in_two_thirds_of_its_errors() {
+    use ppvm_vihaco::measurements::MeasurementOutcome::One;
+    // Of the three Pauli errors, `x` and `y` flip the zero state and `z` keeps it.
+    let body = "%p = constant 0.3 -> Float; %a = alloc;
+        %a1 = depolarize(%p) %a;
+        %a2, %m = measure %a1; free %a2;
+        %n = constant 0 -> Int; yield %n;";
+    let program = common::kernel("", body);
+    let shots = 2000;
+    let flips = (0..shots)
+        .filter(|_| common::ppvm::run(&program) == [One])
+        .count();
+    let rate = flips as f64 / shots as f64;
+    assert!((rate - 0.2).abs() < 0.04, "flip rate {rate}");
+}

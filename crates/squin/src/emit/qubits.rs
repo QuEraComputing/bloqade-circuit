@@ -22,6 +22,21 @@ pub(super) struct Qubits<'a, L: Dialect> {
     indices: HashMap<QubitId, u32>,
     freed: Vec<u32>,
     next: u32,
+    /// Log each index that an allocation gave, so the arms of an `if` can tell what they took.
+    taken: Vec<u32>,
+}
+
+/// Hold the free list and the allocation log of a pool at the start of the arms of an `if`.
+pub(super) struct Checkpoint {
+    freed: Vec<u32>,
+    next: u32,
+    taken: usize,
+}
+
+/// Hold the free list at the end of one arm and the indices that the arm took.
+pub(super) struct ArmEnd {
+    freed: Vec<u32>,
+    taken: Vec<u32>,
 }
 
 impl<'a, L: Dialect<Type = SquinType>> Qubits<'a, L> {
@@ -32,6 +47,7 @@ impl<'a, L: Dialect<Type = SquinType>> Qubits<'a, L> {
             indices: HashMap::new(),
             freed: Vec::new(),
             next: 0,
+            taken: Vec::new(),
         }
     }
 
@@ -55,9 +71,49 @@ impl<'a, L: Dialect<Type = SquinType>> Qubits<'a, L> {
                 }
             };
             self.indices.insert(qubit, index);
+            self.taken.push(index);
             given.push((index, reused));
         }
         Ok(given)
+    }
+
+    /// Record the pool before the arms of an `if`.
+    pub(super) fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            freed: self.freed.clone(),
+            next: self.next,
+            taken: self.taken.len(),
+        }
+    }
+
+    /// Give the next arm the free list of `start`, so it takes no index that an earlier arm took.
+    pub(super) fn restart(&mut self, start: &Checkpoint) {
+        self.freed = start.freed.clone();
+        self.taken.truncate(start.taken);
+    }
+
+    /// Return the free list and the taken indices of the arm that just ended.
+    pub(super) fn arm_end(&self, start: &Checkpoint) -> ArmEnd {
+        ArmEnd {
+            freed: self.freed.clone(),
+            taken: self.taken[start.taken..].to_vec(),
+        }
+    }
+
+    /// Keep free after the `if` only the indices that are free at the end of every arm.
+    ///
+    /// An index is free at the end of an arm if the arm freed it, or if the arm
+    /// never took it and no qubit held it before the `if`.
+    pub(super) fn join(&mut self, start: &Checkpoint, arms: &[ArmEnd]) {
+        let live_before = |index: u32| index < start.next && !start.freed.contains(&index);
+        let free = |arm: &ArmEnd, index: u32| {
+            arm.freed.contains(&index) || (!arm.taken.contains(&index) && !live_before(index))
+        };
+        self.freed = (0..self.next)
+            .rev()
+            .filter(|index| arms.iter().all(|arm| free(arm, *index)))
+            .collect();
+        self.taken.truncate(start.taken);
     }
 
     /// Return the index of each qubit of the wire or register `value` to the free list.

@@ -65,7 +65,10 @@ pub enum Squin {
         noise::Depolarize,
         noise::Depolarize2,
         noise::PauliChannel,
-        noise::QubitLoss
+        noise::PauliChannel2,
+        noise::QubitLoss,
+        noise::QubitLeakage,
+        noise::CorrelatedLoss
     ))]
     Noise(NoiseOp),
     #[wraps(lift_project_from(measurement::IsZero, measurement::IsOne, measurement::IsLost))]

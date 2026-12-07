@@ -94,11 +94,7 @@ where
     }
 }
 
-/// Lend the element at the index, and leave the register value unchanged.
-///
-/// The rule assumes that the matching `release` returns the same qubit to the
-/// same element, so the register holds the same qubits after the pair. The
-/// verifier does not check this assumption.
+/// Lend the element at the index, and give the slot the index as its fact.
 impl<I> Interpretable<I, ForwardEval> for Borrow
 where
     I: SparseForwardInterp,
@@ -107,16 +103,25 @@ where
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
         let (register, index) = (interp.read(self.register)?, interp.read(self.index)?);
         interp.write(self.wire, I::Value::element(&register, &index))?;
-        interp.write(self.slot, I::Value::untracked())?;
+        interp.write(self.slot, index)?;
         interp.write(self.register_out, register)?;
         Ok(SparseForwardEffect::Next)
     }
 }
 
-impl<I: SparseForwardInterp> Interpretable<I, ForwardEval> for Release {
+/// Put the qubit of the returned wire at the element that the slot names.
+impl<I> Interpretable<I, ForwardEval> for Release
+where
+    I: SparseForwardInterp,
+    I::Value: QuantumValue,
+{
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
         let register = interp.read(self.register)?;
-        interp.write(self.register_out, register)?;
+        let (slot, wire) = (interp.read(self.slot)?, interp.read(self.wire)?);
+        interp.write(
+            self.register_out,
+            I::Value::released(&register, &slot, wire),
+        )?;
         Ok(SparseForwardEffect::Next)
     }
 }

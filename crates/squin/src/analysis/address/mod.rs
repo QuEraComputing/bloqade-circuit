@@ -13,6 +13,7 @@
 
 mod bitwise;
 mod classical;
+mod lattice;
 mod value;
 
 use kirin::prelude::*;

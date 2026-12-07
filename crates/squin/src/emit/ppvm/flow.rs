@@ -29,7 +29,11 @@ impl PpvmEmitter<'_> {
         let join = self.label();
         self.load(condition)?;
         self.line(format!("cpu::cpu.cond_br {}, {}", labels[0], labels[1]));
+        // Each arm starts from the same pool, because only one arm runs.
+        let start = self.qubits.checkpoint();
+        let mut ends = Vec::new();
         for (arm, label) in arms.into_iter().zip(labels) {
+            self.qubits.restart(&start);
             self.line(format!("cpu::cpu.label {label}"));
             for (port, input) in query::ports(self.program, arm).into_iter().zip(inputs) {
                 self.alias(port, *input)?;
@@ -38,7 +42,9 @@ impl PpvmEmitter<'_> {
             let yields = query::yields(self.program, arm);
             self.copy(&yields, &targets)?;
             self.line(format!("cpu::cpu.br {join}"));
+            ends.push(self.qubits.arm_end(&start));
         }
+        self.qubits.join(&start, &ends);
         self.line(format!("cpu::cpu.label {join}"));
         Ok(())
     }

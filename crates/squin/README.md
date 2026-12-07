@@ -148,6 +148,7 @@ let ppvm = squin::emit::ppvm::emit(&program, "kernel", "main")?;
 
 - `bell` parses, verifies, optimizes and emits the Bell circuit as ppvm text.
 - `build_bell` builds a Bell kernel through the generated statement constructors.
+- `noisy_grover` adds depolarizing noise to the Grover search for six probabilities and prints how often ppvm still finds the item: `noisy_grover [SHOTS]` with the `ppvm` feature.
 - `grover` runs a three-qubit Grover search with `ccz` on ppvm and prints the outcome counts: `grover [SHOTS]` with the `ppvm` feature.
 - `emit` verifies a `.kirin` file and writes ppvm text, an SVG picture, or both: `emit FILE [--sst OUT.sst] [--svg OUT.svg] [--full] [--inline]`.
 - `passes` runs one rewrite pass and counts the nodes of each graph.
@@ -215,7 +216,7 @@ The `CountedFrame` steps the index while it knows the bounds, so a borrow at the
 `analysis::address` finds the qubit that each wire carries.
 `address::analyze(&program, "kernel", "main")` returns an `Addresses` value, and `addresses.of(value)` returns the fact of one SSA value.
 A qubit is named by the statement that allocates it and its position there, so a rerun of the statement gives the same name.
-A `borrow` and its `release` leave the register fact unchanged. The rule assumes that the qubit returns to its element, and the verifier does not check this.
+A `borrow` gives its slot the index of the element, and the matching `release` puts the returned qubit at that index, so a release into another slot moves the qubit. At an index known only at run time, ppvm rejects a release of a wire that another slot lent.
 
 ## Emission
 
