@@ -129,6 +129,7 @@ The address analysis and ppvm give each qubit one index for each statement, so t
 
 The language `Squin` holds every statement of this README.
 A `stage @kernel` holds `Squin`, and `squin::Program` is a Kirin pipeline of that stage.
+The verifier, the passes and the emitters read `Squin` directly. `Squin::kernel`, `Squin::call` and `Squin::integer_constant` answer their questions about one statement.
 
 ## Use
 
@@ -176,7 +177,7 @@ src/
     types/         SquinType, Element, Length, Scalar and their text form
     traits.rs      Threads, which follows a qubit through a statement
     dialects/      kernel.rs, control.rs, qubit.rs, register/, gate/, measurement.rs, tensor/
-    language.rs    the Squin language and the Language trait
+    language.rs    the Squin language and its statement questions
     stage.rs       SquinStage and Program
     query.rs       questions about the kernels, graphs and names of a stage
   verify/
@@ -251,7 +252,6 @@ nix shell nixpkgs#graphviz -c nix develop -c cargo run -q -p squin --example emi
 ## Statement traits
 
 - `ir::traits::Threads` tells which result continues which linear operand.
-- `ir::Language` tells the generic code of the crate which statement defines a kernel.
 - `verify::Typed` checks the types of the operands and the results.
 - `Interpretable<I, Key>` from Kirin gives the rule of the statement for one semantic key: `ForwardEval` for the analyses, and `EmitPpvm` and `EmitDot` for the emitters.
 

@@ -16,5 +16,5 @@ pub mod types;
 
 mod stage;
 
-pub use language::{Language, Squin};
+pub use language::Squin;
 pub use stage::{Program, SquinStage};

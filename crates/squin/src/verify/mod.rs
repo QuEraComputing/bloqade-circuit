@@ -19,7 +19,7 @@ mod violation;
 
 use kirin::prelude::StageInfo;
 
-use crate::ir::Language;
+use crate::ir::Squin;
 pub use calls::calls;
 use program::Program;
 pub use type_check::TypeCheck;
@@ -28,7 +28,7 @@ use typing_context::Typing;
 pub use violation::{Named, Rule, Violation};
 
 /// Check every kernel of `stage` and return each violation of a rule.
-pub fn verify<L: Language + Typed>(stage: &StageInfo<L>) -> Result<(), Vec<Violation>> {
+pub fn verify(stage: &StageInfo<Squin>) -> Result<(), Vec<Violation>> {
     let program = Program::new(stage);
     let kernels: Vec<_> = program
         .functions()

@@ -9,28 +9,19 @@ use kirin_interpreter::{EnvIndex, EnvStore};
 
 use super::source::{Source, quote};
 use super::{DotError, EmitDot, View};
-use crate::ir::{Language, query};
-
-/// Run the rule of one statement on the emitter.
-///
-/// The engine holds this function so that a control flow rule can walk its
-/// nested graphs without a trait bound on the language. Such a bound would
-/// make the rule of `If` depend on the rule of the language that holds `If`,
-/// which is a cycle that Rust cannot prove.
-type Walk<'a, L> = fn(&mut DotEmitter<'a, L>, Statement) -> Result<(), DotError>;
+use crate::ir::{Squin, query};
 
 /// Run the `EmitDot` rules over one kernel and collect the lines of the picture.
 ///
 /// The engine keeps the drawing of each SSA value in `sources`. It writes the
 /// nodes and boxes in `lines` while it walks, and the edges in `edges`, which
 /// come after all nodes in the output.
-pub struct DotEmitter<'a, L: Dialect> {
-    pub(super) program: &'a StageInfo<L>,
+pub struct DotEmitter<'a> {
+    pub(super) program: &'a StageInfo<Squin>,
     pub(super) view: View,
     stage: CompileStage,
     index: EnvIndex,
     current: Option<Statement>,
-    walk: Walk<'a, L>,
     pub(super) sources: HashMap<SSAValue, Source>,
     lines: Vec<String>,
     depth: usize,
@@ -39,11 +30,9 @@ pub struct DotEmitter<'a, L: Dialect> {
     next: usize,
 }
 
-impl<'a, L> DotEmitter<'a, L>
-where
-    L: Language + Interpretable<DotEmitter<'a, L>, EmitDot>,
-{
-    pub(super) fn new(program: &'a StageInfo<L>, stage: CompileStage, view: View) -> Self {
+impl<'a> DotEmitter<'a> {
+    /// Start an emitter for the stage `stage` of `program` that draws in the view `view`.
+    pub(super) fn new(program: &'a StageInfo<Squin>, stage: CompileStage, view: View) -> Self {
         let index = EnvStore::<Infallible, SSAValue, ()>::new().alloc();
         Self {
             program,
@@ -51,7 +40,6 @@ where
             stage,
             index,
             current: None,
-            walk: |emitter, statement| statement.definition(emitter.program).interpret(emitter),
             sources: HashMap::new(),
             lines: Vec::new(),
             depth: 1,
@@ -60,9 +48,7 @@ where
             next: 0,
         }
     }
-}
 
-impl<'a, L: Language> DotEmitter<'a, L> {
     /// Run the rule of each node of `graph` in dependency order.
     ///
     /// A graph with a cycle has no such order, so the walk then keeps the
@@ -72,7 +58,7 @@ impl<'a, L: Language> DotEmitter<'a, L> {
         let order = query::graph_order(self.program, graph).unwrap_or_else(members);
         for node in order {
             let outer = self.current.replace(node);
-            let result = (self.walk)(self, node);
+            let result = node.definition(self.program).interpret(self);
             self.current = outer;
             result?;
         }
@@ -139,7 +125,7 @@ const HEADER: [&str; 4] = [
     "",
 ];
 
-impl<L: Language> Interp for DotEmitter<'_, L> {
+impl Interp for DotEmitter<'_> {
     type Value = ();
     type Error = DotError;
     type Effect = ();

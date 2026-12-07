@@ -5,14 +5,14 @@ use kirin::prelude::*;
 use super::engine::DotEmitter;
 use super::source::{Anchor, Kind, Source, quote, short};
 use super::{DotError, View};
-use crate::ir::{Language, query};
+use crate::ir::query;
 
 /// Fill the box of a control flow statement.
 pub(super) const OUTER: &str = "#f7f9fc";
 /// Fill the box of one arm of an `if`, which sits inside the box of the `if`.
 pub(super) const INNER: &str = "#ffffff";
 
-impl<L: Language> DotEmitter<'_, L> {
+impl DotEmitter<'_> {
     /// Draw a box with the fill `fill` around the lines that `body` writes, and return the box name and the value of `body`.
     ///
     /// `body` receives the box name and returns the label of the box, because

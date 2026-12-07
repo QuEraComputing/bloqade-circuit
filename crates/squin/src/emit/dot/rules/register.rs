@@ -8,7 +8,6 @@ use kirin_interpreter::dialect::Interpretable;
 
 use crate::emit::dot::source::Source;
 use crate::emit::dot::{DotEmitter, DotError, EmitDot, View};
-use crate::ir::Language;
 use crate::ir::dialects::register::*;
 
 rules! {
@@ -27,7 +26,7 @@ rules! {
 /// Hide a `borrow` in the simple view: the wire shows as `r[i]` and starts at the last node of that element.
 ///
 /// The slot keeps the index text, so the `release` knows which element it puts back.
-fn borrow<L: Language>(emitter: &mut DotEmitter<'_, L>, borrow: &Borrow) {
+fn borrow(emitter: &mut DotEmitter<'_>, borrow: &Borrow) {
     if emitter.view == View::Full {
         return emitter.node("borrow", &[]);
     }
@@ -44,7 +43,7 @@ fn borrow<L: Language>(emitter: &mut DotEmitter<'_, L>, borrow: &Borrow) {
 }
 
 /// Hide a `release` in the simple view: the register records the last node of the element that comes back.
-fn release<L: Language>(emitter: &mut DotEmitter<'_, L>, release: &Release) {
+fn release(emitter: &mut DotEmitter<'_>, release: &Release) {
     if emitter.view == View::Full {
         return emitter.node("release", &[]);
     }

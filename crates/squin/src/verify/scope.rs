@@ -6,7 +6,6 @@ use kirin::prelude::*;
 
 use super::program::Program;
 use super::violation::{Report, Violation};
-use crate::ir::Language;
 
 /// Check `graph`: it has no cycle, and its nodes and yields read only values of the graph.
 ///
@@ -15,7 +14,7 @@ use crate::ir::Language;
 /// node that the text lists after it. Kirin's parser lets a graph name an
 /// outer value, and this check rejects that read: every outer value enters
 /// through an operand of the statement that owns the graph.
-pub(super) fn check<L: Language>(program: Program<'_, L>, graph: DiGraph, report: &mut Report) {
+pub(super) fn check(program: Program<'_>, graph: DiGraph, report: &mut Report) {
     if program.has_cycle(graph) {
         report.add(Violation::GraphCycle { graph });
     }
@@ -36,7 +35,7 @@ pub(super) fn check<L: Language>(program: Program<'_, L>, graph: DiGraph, report
 ///
 /// A call binds its arguments to every port of the kernel graph in order, so
 /// a capture would receive an argument that the signature does not name.
-pub(super) fn kernel<L: Language>(program: Program<'_, L>, graph: DiGraph, report: &mut Report) {
+pub(super) fn kernel(program: Program<'_>, graph: DiGraph, report: &mut Report) {
     for capture in program.capture_ports(graph) {
         let value = program.named(capture);
         report.add(Violation::KernelCapture { value });

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use kirin::prelude::*;
 
 use crate::analysis::address::{Address, Addresses, QubitId};
-use crate::ir::{query, types::SquinType};
+use crate::ir::{Squin, query};
 
 /// Name a wire or register whose qubits the address analysis does not know.
 #[derive(Debug)]
@@ -16,8 +16,8 @@ pub(super) struct UnknownQubit(pub(super) String);
 /// An allocation takes a freed index before it takes a new one, so the indices
 /// stay dense. The caller resets a reused index, because its qubit can hold
 /// any state.
-pub(super) struct Qubits<'a, L: Dialect> {
-    program: &'a StageInfo<L>,
+pub(super) struct Qubits<'a> {
+    program: &'a StageInfo<Squin>,
     addresses: &'a Addresses<'a>,
     indices: HashMap<QubitId, u32>,
     freed: Vec<u32>,
@@ -39,8 +39,8 @@ pub(super) struct ArmEnd {
     taken: Vec<u32>,
 }
 
-impl<'a, L: Dialect<Type = SquinType>> Qubits<'a, L> {
-    pub(super) fn new(program: &'a StageInfo<L>, addresses: &'a Addresses<'a>) -> Self {
+impl<'a> Qubits<'a> {
+    pub(super) fn new(program: &'a StageInfo<Squin>, addresses: &'a Addresses<'a>) -> Self {
         Self {
             program,
             addresses,

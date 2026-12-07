@@ -4,24 +4,16 @@ use kirin::prelude::*;
 
 use super::violation::Named;
 use crate::ir::types::SquinType;
-use crate::ir::{Language, query};
+use crate::ir::{Squin, query};
 
 /// Answer the questions that the verifier rules ask about one stage.
-pub(super) struct Program<'a, L: Language> {
-    stage: &'a StageInfo<L>,
+#[derive(Clone, Copy)]
+pub(super) struct Program<'a> {
+    stage: &'a StageInfo<Squin>,
 }
 
-// A derived `Clone` would require `L: Clone`, and the view only copies a reference.
-impl<L: Language> Clone for Program<'_, L> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<L: Language> Copy for Program<'_, L> {}
-
-impl<'a, L: Language> Program<'a, L> {
-    pub(super) fn new(stage: &'a StageInfo<L>) -> Self {
+impl<'a> Program<'a> {
+    pub(super) fn new(stage: &'a StageInfo<Squin>) -> Self {
         Self { stage }
     }
 
@@ -44,7 +36,7 @@ impl<'a, L: Language> Program<'a, L> {
         Named { value, name }
     }
 
-    pub(super) fn definition(self, statement: Statement) -> &'a L {
+    pub(super) fn definition(self, statement: Statement) -> &'a Squin {
         statement.definition(self.stage)
     }
 

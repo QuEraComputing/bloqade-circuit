@@ -3,7 +3,6 @@
 use kirin_interpreter::dialect::Interpretable;
 
 use crate::emit::dot::{DotEmitter, DotError, EmitDot};
-use crate::ir::Language;
 use crate::ir::dialects::gate::*;
 use crate::ir::dialects::measurement::{IsLost, IsOne, IsZero};
 use crate::ir::dialects::noise::*;

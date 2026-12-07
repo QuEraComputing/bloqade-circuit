@@ -7,8 +7,8 @@
 /// Implement the rule of each statement in the list as one call of the emitter.
 macro_rules! rules {
     ($($statement:ty => |$this:ident, $emitter:ident| $body:expr;)*) => {$(
-        impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for $statement {
-            fn interpret(&self, $emitter: &mut DotEmitter<'a, L>) -> Result<(), DotError> {
+        impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for $statement {
+            fn interpret(&self, $emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
                 let $this = self;
                 $body;
                 Ok(())

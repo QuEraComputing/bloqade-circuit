@@ -5,10 +5,10 @@ use kirin::prelude::*;
 use super::View;
 use super::engine::DotEmitter;
 use super::source::{Anchor, Kind, Source, quote, short};
+use crate::ir::query;
 use crate::ir::types::SquinType;
-use crate::ir::{Language, query};
 
-impl<L: Language> DotEmitter<'_, L> {
+impl DotEmitter<'_> {
     pub(super) fn operands(&self) -> Vec<SSAValue> {
         self.current().arguments(self.program).copied().collect()
     }

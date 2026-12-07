@@ -4,11 +4,11 @@ use kirin::prelude::*;
 
 use super::InlineError;
 use crate::ir::calls::{self, CallFault, Count};
-use crate::ir::{Language, query};
+use crate::ir::{Squin, query};
 
 /// Check that each call of `stage` names one kernel and fits its arity, and that no kernel reaches itself.
-pub(super) fn calls<L: Language>(
-    stage: &StageInfo<L>,
+pub(super) fn calls(
+    stage: &StageInfo<Squin>,
     functions: &query::NamedFunctions,
 ) -> Result<(), InlineError> {
     let sites = calls::call_sites(stage, functions);

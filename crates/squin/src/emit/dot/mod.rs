@@ -20,9 +20,9 @@ mod engine;
 mod rules;
 mod source;
 
-use kirin_interpreter::dialect::{Interpretable, SemanticKey, SparseForwardShape};
+use kirin_interpreter::dialect::{SemanticKey, SparseForwardShape};
 
-use crate::ir::{Language, Program, SquinStage};
+use crate::ir::{Program, SquinStage};
 pub use engine::DotEmitter;
 
 /// Name the interpretation that draws each statement as Graphviz nodes and edges.
@@ -75,14 +75,11 @@ pub fn emit(
 }
 
 /// Draw the kernel graph of the one specialization of `staged`.
-fn draw<'a, L>(
-    mut emitter: DotEmitter<'a, L>,
+fn draw(
+    mut emitter: DotEmitter<'_>,
     staged: kirin::prelude::StagedFunction,
     function: &str,
-) -> Result<String, DotError>
-where
-    L: Language + Interpretable<DotEmitter<'a, L>, EmitDot>,
-{
+) -> Result<String, DotError> {
     let program = emitter.program;
     let missing = || DotError::UnknownFunction(function.to_string());
     let info = program

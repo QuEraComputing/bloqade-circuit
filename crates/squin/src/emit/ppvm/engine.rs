@@ -25,7 +25,7 @@ const COMMENT_COLUMN: usize = 32;
 pub struct PpvmEmitter<'a> {
     pub(super) program: &'a StageInfo<Squin>,
     pub(super) addresses: &'a Addresses<'a>,
-    pub(super) qubits: Qubits<'a, Squin>,
+    pub(super) qubits: Qubits<'a>,
     stage: CompileStage,
     pub(super) env: EnvStore<Infallible, SSAValue, Vec<Slot>>,
     pub(super) index: EnvIndex,

@@ -12,10 +12,10 @@ use crate::emit::dot::boxes::OUTER;
 use crate::emit::dot::source::Anchor;
 use crate::emit::dot::{DotEmitter, DotError, EmitDot, View};
 use crate::ir::dialects::control::{For, While};
-use crate::ir::{Language, query};
+use crate::ir::query;
 
-impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for For {
-    fn interpret(&self, emitter: &mut DotEmitter<'a, L>) -> Result<(), DotError> {
+impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for For {
+    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
         let results = values(&self.results);
         let [start, end, step] = [self.start, self.end, self.step].map(|value| emitter.text(value));
         let texts: Vec<String> = self
@@ -70,8 +70,8 @@ impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for For {
     }
 }
 
-impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for While {
-    fn interpret(&self, emitter: &mut DotEmitter<'a, L>) -> Result<(), DotError> {
+impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for While {
+    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
         let results = values(&self.results);
         let texts: Vec<String> = self
             .inputs

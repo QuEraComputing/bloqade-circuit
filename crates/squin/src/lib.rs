@@ -22,5 +22,5 @@ pub mod verify;
 
 pub use ir::traits::{Pairs, Threads};
 pub use ir::types::{ArithType, ArithValue, Element, Length, Scalar, Shape, SquinType, TensorType};
-pub use ir::{Language, Program, Squin, SquinStage};
+pub use ir::{Program, Squin, SquinStage};
 pub use verify::{Rule, Violation, verify};

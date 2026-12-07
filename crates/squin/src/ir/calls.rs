@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use kirin::prelude::*;
 
-use super::Language;
+use super::Squin;
 use super::query::{self, AmbiguousCallee, NamedFunctions};
 use super::types::SquinType;
 
@@ -42,8 +42,8 @@ pub(crate) struct Count {
 }
 
 /// Return every call in the live kernels of `stage`, sorted by the name of the calling kernel.
-pub(crate) fn call_sites<'a, L: Language>(
-    stage: &'a StageInfo<L>,
+pub(crate) fn call_sites<'a>(
+    stage: &'a StageInfo<Squin>,
     functions: &NamedFunctions,
 ) -> Vec<CallSite<'a>> {
     let callers: BTreeMap<&String, &StagedFunction> = functions.iter().collect();
@@ -70,8 +70,8 @@ pub(crate) fn call_sites<'a, L: Language>(
 }
 
 /// Return the kernel that the call `node` runs.
-pub(crate) fn resolve<'a, L: Language>(
-    stage: &'a StageInfo<L>,
+pub(crate) fn resolve<'a>(
+    stage: &'a StageInfo<Squin>,
     functions: &NamedFunctions,
     node: Statement,
 ) -> Result<Callee<'a>, CallFault> {
@@ -90,7 +90,7 @@ pub(crate) fn resolve<'a, L: Language>(
 
 impl Callee<'_> {
     /// Count the arguments of `node` against the callee ports, and its results against the callee yields.
-    pub(crate) fn counts<L: Language>(&self, stage: &StageInfo<L>, node: Statement) -> [Count; 2] {
+    pub(crate) fn counts(&self, stage: &StageInfo<Squin>, node: Statement) -> [Count; 2] {
         let ports = query::ports(stage, self.body).len();
         let yields = query::yields(stage, self.body).len();
         [

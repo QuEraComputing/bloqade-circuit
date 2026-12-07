@@ -14,7 +14,6 @@ use crate::ir::dialects::{
     qubit::QubitOp, register::RegisterOp, tensor::TensorOp,
 };
 use crate::ir::macros::delegate;
-use crate::ir::traits::Threads;
 use crate::ir::types::{Scalar, SquinType};
 
 /// Hold one statement of a squin kernel.
@@ -102,35 +101,25 @@ delegate!(Squin {
     Control,
 });
 
-/// Give the generic code of the crate the facts it needs about a statement.
-pub trait Language: Dialect<Type = SquinType> + Threads {
+impl Squin {
     /// Return the kernel that this statement defines, if it is a kernel.
-    fn kernel(&self) -> Option<&Kernel>;
-
-    /// Return the statement if it is a `call`, which runs another kernel of the same stage.
-    fn call(&self) -> Option<&Call<SquinType>>;
-
-    fn integer_constant(&self) -> Option<i64> {
-        None
-    }
-}
-
-impl Language for Squin {
-    fn kernel(&self) -> Option<&Kernel> {
+    pub fn kernel(&self) -> Option<&Kernel> {
         match self {
             Self::Kernel(kernel) => Some(kernel),
             _ => None,
         }
     }
 
-    fn call(&self) -> Option<&Call<SquinType>> {
+    /// Return the statement if it is a `call`, which runs another kernel of the same stage.
+    pub fn call(&self) -> Option<&Call<SquinType>> {
         match self {
             Self::Call(call) => Some(call),
             _ => None,
         }
     }
 
-    fn integer_constant(&self) -> Option<i64> {
+    /// Return the value of this statement if it is a `constant` of type `Int`.
+    pub fn integer_constant(&self) -> Option<i64> {
         match self {
             Self::Constant(Constant {
                 value: Scalar::Number(kirin_arith::ArithValue::I64(n)),

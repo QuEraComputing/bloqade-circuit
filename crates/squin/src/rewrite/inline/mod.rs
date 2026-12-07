@@ -12,7 +12,7 @@ mod check;
 use kirin::prelude::*;
 
 use crate::ir::Program;
-use crate::ir::{Language, Squin, SquinStage, calls, query};
+use crate::ir::{Squin, SquinStage, calls, query};
 
 /// Tell why the inline pass stopped.
 #[derive(Debug, thiserror::Error)]

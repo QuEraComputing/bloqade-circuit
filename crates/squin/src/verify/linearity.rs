@@ -6,7 +6,6 @@ use kirin::prelude::*;
 
 use super::program::Program;
 use super::violation::{Report, Violation};
-use crate::ir::Language;
 
 /// Check the linear values of `graph`.
 ///
@@ -15,7 +14,7 @@ use crate::ir::Language;
 /// sits in `graph`. A linear value enters a nested graph as an operand of
 /// the statement that owns it, which counts as one use. A capture holds a
 /// value that every run of a loop reads again, so no capture is linear.
-pub(super) fn check<L: Language>(program: Program<'_, L>, graph: DiGraph, report: &mut Report) {
+pub(super) fn check(program: Program<'_>, graph: DiGraph, report: &mut Report) {
     for value in program.capture_ports(graph) {
         let ty = program.ty(value);
         if ty.is_linear() {

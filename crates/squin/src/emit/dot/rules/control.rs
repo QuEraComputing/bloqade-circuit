@@ -13,21 +13,19 @@ use crate::emit::dot::source::{Anchor, quote};
 use crate::emit::dot::{DotEmitter, DotError, EmitDot, View};
 use crate::ir::dialects::control::If;
 use crate::ir::dialects::kernel::Kernel;
+use crate::ir::query;
 use crate::ir::types::SquinType;
-use crate::ir::{Language, query};
 
 /// Draw nothing, because `emit` draws the kernel graph itself.
-impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for Kernel {
-    fn interpret(&self, _emitter: &mut DotEmitter<'a, L>) -> Result<(), DotError> {
+impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for Kernel {
+    fn interpret(&self, _emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
         Ok(())
     }
 }
 
 /// Draw a call as one node, such as `call @prep`, with an edge from each argument.
-impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot>
-    for kirin_function::CallNamed<SquinType>
-{
-    fn interpret(&self, emitter: &mut DotEmitter<'a, L>) -> Result<(), DotError> {
+impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for kirin_function::CallNamed<SquinType> {
+    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
         let label = format!("call {}", crate::emit::callee(emitter.program, self));
         emitter.node(&label, &[]);
         Ok(())
@@ -40,8 +38,8 @@ rules! {
     kirin_function::CallSpecialized<SquinType> => |_this, emitter| emitter.node("call", &[]);
 }
 
-impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for If {
-    fn interpret(&self, emitter: &mut DotEmitter<'a, L>) -> Result<(), DotError> {
+impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for If {
+    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
         let results = values(&self.results);
         let condition = emitter.text(self.condition);
         let (cluster, tail) = emitter.boxed(OUTER, |emitter, cluster| {
@@ -106,11 +104,7 @@ impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for If {
 }
 
 /// Return the title of a graph box: `word`, and in the full view the graph name, such as `then ^fix`.
-pub(super) fn title<L: Language>(
-    emitter: &DotEmitter<'_, L>,
-    word: &str,
-    graph: DiGraph,
-) -> String {
+pub(super) fn title(emitter: &DotEmitter<'_>, word: &str, graph: DiGraph) -> String {
     match (emitter.view, query::graph_name(emitter.program, graph)) {
         (View::Full, Some(name)) => format!("{word} ^{name}"),
         _ => word.to_string(),
@@ -118,7 +112,7 @@ pub(super) fn title<L: Language>(
 }
 
 /// Return the SSA names of `values` joined by commas, such as `%t2, %k2`.
-pub(super) fn names<L: Language>(emitter: &DotEmitter<'_, L>, values: &[SSAValue]) -> String {
+pub(super) fn names(emitter: &DotEmitter<'_>, values: &[SSAValue]) -> String {
     let names: Vec<String> = values
         .iter()
         .map(|value| query::name(emitter.program, *value))

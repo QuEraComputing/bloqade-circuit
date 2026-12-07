@@ -4,10 +4,10 @@ use crate::emit::dot::boxes::OUTER;
 use crate::emit::dot::source::{Anchor, Source};
 use crate::emit::dot::{DotEmitter, DotError, EmitDot, View};
 use crate::ir::dialects::tensor::TensorUpdate;
-use crate::ir::{Language, query};
+use crate::ir::query;
 
-impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for TensorUpdate {
-    fn interpret(&self, emitter: &mut DotEmitter<'a, L>) -> Result<(), DotError> {
+impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for TensorUpdate {
+    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
         let mut tensor = emitter.source(self.tensor);
         let ports = query::ports(emitter.program, self.body);
         let coordinates: Vec<Vec<String>> = self

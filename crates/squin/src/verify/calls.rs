@@ -9,7 +9,7 @@ use kirin::prelude::*;
 use super::type_check::fits;
 use super::violation::{Report, Violation};
 use crate::ir::calls::{self, CallFault, Callee};
-use crate::ir::{Language, Program, SquinStage, query};
+use crate::ir::{Program, Squin, SquinStage, query};
 
 /// Check every call of the stage `stage` and return each violation.
 ///
@@ -28,7 +28,7 @@ pub fn calls(program: &Program, stage: &str) -> Result<(), Vec<Violation>> {
     }
 }
 
-fn check<L: Language>(program: &Program, stage: &StageInfo<L>) -> Result<(), Vec<Violation>> {
+fn check(program: &Program, stage: &StageInfo<Squin>) -> Result<(), Vec<Violation>> {
     let functions = query::named_functions(program, stage);
     let sites = calls::call_sites(stage, &functions);
     let mut report = Report::default();
@@ -60,12 +60,7 @@ fn fault_violation(fault: &CallFault) -> Violation {
 }
 
 /// Check the arguments and the results of the call `node` against the signature of `callee`.
-fn arguments<L: Language>(
-    stage: &StageInfo<L>,
-    node: Statement,
-    callee: &Callee<'_>,
-    report: &mut Report,
-) {
+fn arguments(stage: &StageInfo<Squin>, node: Statement, callee: &Callee<'_>, report: &mut Report) {
     let signature = callee.signature;
     let ty = |value: SSAValue| *value.expect_info(stage).ty();
     let named = |value: SSAValue| super::Named {

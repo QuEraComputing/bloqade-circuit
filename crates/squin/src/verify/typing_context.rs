@@ -5,17 +5,16 @@ use kirin::prelude::*;
 use super::TypeCheck;
 use super::program::Program;
 use super::violation::{Report, Violation};
-use crate::ir::Language;
 use crate::ir::types::{Element, Length, SquinType};
 
 /// Give the type rules of the statements the types of the program, and collect their findings.
-pub(crate) struct Typing<'a, 'r, L: Language> {
-    program: Program<'a, L>,
+pub(crate) struct Typing<'a, 'r> {
+    program: Program<'a>,
     report: &'r mut Report,
 }
 
-impl<'a, 'r, L: Language> Typing<'a, 'r, L> {
-    pub(crate) fn new(program: Program<'a, L>, report: &'r mut Report) -> Self {
+impl<'a, 'r> Typing<'a, 'r> {
+    pub(crate) fn new(program: Program<'a>, report: &'r mut Report) -> Self {
         Self { program, report }
     }
 
@@ -43,7 +42,7 @@ impl<'a, 'r, L: Language> Typing<'a, 'r, L> {
     }
 }
 
-impl<L: Language> TypeCheck for Typing<'_, '_, L> {
+impl TypeCheck for Typing<'_, '_> {
     fn integer_constant(&self, value: SSAValue) -> Option<i64> {
         self.program.integer_constant(value)
     }

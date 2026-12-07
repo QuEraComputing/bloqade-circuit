@@ -11,7 +11,7 @@ use petgraph::stable_graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 
 use super::types::SquinType;
-use super::{Language, Program};
+use super::{Program, Squin};
 
 /// Return the definition statement of every live function specialization of `stage`.
 pub fn functions<L: Dialect>(stage: &StageInfo<L>) -> Vec<Statement> {
@@ -34,7 +34,7 @@ pub fn live<L: Dialect>(staged: &StagedFunctionInfo<L>) -> Vec<&SpecializedFunct
 }
 
 /// Return the body graph of the kernel `function`, or `None` if `function` is no kernel.
-pub fn kernel_graph<L: Language>(stage: &StageInfo<L>, function: Statement) -> Option<DiGraph> {
+pub fn kernel_graph(stage: &StageInfo<Squin>, function: Statement) -> Option<DiGraph> {
     function
         .definition(stage)
         .kernel()
@@ -54,7 +54,7 @@ pub fn nested_graphs<L: Dialect>(stage: &StageInfo<L>, root: DiGraph) -> Vec<DiG
 }
 
 /// Return every dataflow graph of every kernel of `stage`.
-pub fn all_graphs<L: Language>(stage: &StageInfo<L>) -> Vec<DiGraph> {
+pub fn all_graphs(stage: &StageInfo<Squin>) -> Vec<DiGraph> {
     let roots = functions(stage).into_iter();
     let roots = roots.filter_map(|function| kernel_graph(stage, function));
     roots.flat_map(|root| nested_graphs(stage, root)).collect()
@@ -127,10 +127,7 @@ pub fn name<L: Dialect>(stage: &StageInfo<L>, value: SSAValue) -> String {
 
 pub(crate) type NamedFunctions = HashMap<String, StagedFunction>;
 
-pub(crate) fn named_functions<L: Language>(
-    program: &Program,
-    stage: &StageInfo<L>,
-) -> NamedFunctions {
+pub(crate) fn named_functions(program: &Program, stage: &StageInfo<Squin>) -> NamedFunctions {
     stage
         .staged_function_arena()
         .iter()
@@ -147,8 +144,8 @@ pub struct AmbiguousCallee {
 }
 
 /// Resolve a named call with the same specialization rule as the Kirin interpreter.
-pub(crate) fn resolve_kernel<'a, L: Language>(
-    stage: &'a StageInfo<L>,
+pub(crate) fn resolve_kernel<'a>(
+    stage: &'a StageInfo<Squin>,
     functions: &NamedFunctions,
     name: &str,
 ) -> Result<Option<(&'a Signature<SquinType>, DiGraph)>, AmbiguousCallee> {
@@ -171,9 +168,9 @@ pub(crate) fn resolve_kernel<'a, L: Language>(
 }
 
 /// Return the signature and graph of each kernel that a named call can select.
-pub fn kernels<L: Language>(
+pub fn kernels(
     program: &Program,
-    stage: &StageInfo<L>,
+    stage: &StageInfo<Squin>,
 ) -> HashMap<String, (Signature<SquinType>, DiGraph)> {
     let functions = named_functions(program, stage);
     functions
