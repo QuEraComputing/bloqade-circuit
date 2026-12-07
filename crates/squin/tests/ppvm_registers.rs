@@ -232,3 +232,25 @@ fn the_emitter_rejects_a_swap_of_a_run_time_element_and_a_known_element() {
     let result = squin::emit::ppvm::emit(&common::kernel("", body), "kernel", "main");
     assert!(result.is_err(), "{result:?}");
 }
+
+#[test]
+fn a_release_rejects_a_wire_that_an_if_takes_from_another_slot() {
+    // The then arm returns the wire of slot `%sb`, so the release into `%sa` is wrong on that path.
+    let body = "%three = constant 3 -> Int; %zero = constant 0 -> Int; %one = constant 1 -> Int;
+        %two = constant 2 -> Int;
+        %r0 = alloc_register %three -> Tensor[Wire; 3];
+        %r5 = for %zero..%two step %one (%r0) do digraph ^body(%i: Int, %r: Tensor[Wire; 3]) {
+          %j = add %i, %i -> Int;
+          %c = constant true -> Bool;
+          %r1, %sa, %a = borrow %r, %i -> Tensor[Wire; 3; lent=1];
+          %r2, %sb, %b = borrow %r1, %j -> Tensor[Wire; 3; lent=2];
+          %pick, %rest = if %c (%a, %b) then digraph ^t(%x: Wire, %y: Wire) { yield %y, %x; }
+            else digraph ^e(%x: Wire, %y: Wire) { yield %x, %y; } -> Wire, Wire;
+          %r3 = release %r2, %sa, %pick -> Tensor[Wire; 3; lent=1];
+          %r4 = release %r3, %sb, %rest -> Tensor[Wire; 3];
+          yield %r4;
+        } -> Tensor[Wire; 3];
+        free_register %r5; yield %zero;";
+    let error = squin::emit::ppvm::emit(&common::kernel("", body), "kernel", "main").unwrap_err();
+    assert!(error.to_string().contains("another slot lent"), "{error}");
+}

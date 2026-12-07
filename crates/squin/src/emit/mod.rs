@@ -72,12 +72,10 @@ fn tensor_offsets(
                         )),
                     })
                     .collect::<Result<Vec<_>, _>>()?;
-            let offset = match update.shape {
-                Some(shape) => shape.offset(&coordinates).ok_or_else(|| {
-                    format!("tensor coordinates {coordinates:?} outside shape {shape}")
-                })?,
-                None => coordinates[0],
-            };
+            let shape = update.shape;
+            let offset = shape.offset(&coordinates).ok_or_else(|| {
+                format!("tensor coordinates {coordinates:?} outside shape {shape}")
+            })?;
             if !seen.insert(offset) {
                 return Err(format!(
                     "a tensor update that selects cell {coordinates:?} twice"

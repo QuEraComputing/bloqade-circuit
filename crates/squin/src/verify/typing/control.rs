@@ -25,6 +25,12 @@ impl Typed for For {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         let integer = SquinType::Number(ArithType::I64);
         typing.each([self.start, self.end, self.step], integer);
+        if typing
+            .integer_constant(self.step)
+            .is_some_and(|step| step <= 0)
+        {
+            typing.fail(self.step, "a positive loop step");
+        }
         if !typing.carries(self.body, 1, self.results.len()) {
             return;
         }

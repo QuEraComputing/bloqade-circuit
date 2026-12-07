@@ -5,11 +5,9 @@ use kirin::parsers::{
     HasDialectParser, HasParserEmitIR, ParseEmit, RecursiveParser, Token, TokenInput, parse_ast,
 };
 
+/// Hold the names of the coordinates of each cell, such as `[(%r, %c), (%s, %d)]`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum CellNames {
-    Coordinates(Vec<Vec<String>>),
-    Offsets(Vec<String>),
-}
+pub struct CellNames(Vec<Vec<String>>);
 
 impl DirectlyParsable for CellNames {}
 
@@ -21,12 +19,10 @@ impl<'t> HasParser<'t> for CellNames {
             .separated_by(just(Token::Comma))
             .collect::<Vec<_>>()
             .delimited_by(just(Token::LParen), just(Token::RParen));
-        list.clone()
-            .separated_by(just(Token::Comma))
+        list.separated_by(just(Token::Comma))
             .collect::<Vec<_>>()
             .delimited_by(just(Token::LBracket), just(Token::RBracket))
-            .map(CellNames::Coordinates)
-            .or(list.map(CellNames::Offsets))
+            .map(CellNames)
             .boxed()
     }
 }
@@ -76,29 +72,19 @@ impl<'t, L: Dialect<Type = SquinType>, A: Clone + PartialEq + 't> HasDialectEmit
                 .map(|name| ctx.resolve_ssa(name))
                 .collect::<Result<Vec<_>, _>>()
         };
-        match syntax.cells {
-            CellNames::Offsets(names) => Ok(Self::new_tensor_update(
-                syntax.tensor,
-                resolve(names, ctx)?,
-                syntax.body,
-                syntax.result,
-            )),
-            CellNames::Coordinates(cells) => {
-                let shape = ctx.stage.ssa_arena()[SSAValue::from(syntax.result)]
-                    .ty()
-                    .and_then(|ty| ty.as_tensor())
-                    .ok_or_else(|| {
-                        EmitError::Custom("A tensor update needs a tensor result type.".into())
-                    })?
-                    .shape;
-                let cells = cells
-                    .into_iter()
-                    .map(|names| resolve(names, ctx))
-                    .collect::<Result<Vec<_>, _>>()?;
-                Self::from_cells(syntax.tensor, shape, cells, syntax.body, syntax.result)
-                    .map_err(EmitError::Custom)
-            }
-        }
+        let shape = ctx.stage.ssa_arena()[SSAValue::from(syntax.result)]
+            .ty()
+            .and_then(|ty| ty.as_tensor())
+            .ok_or_else(|| EmitError::Custom("A tensor update needs a tensor result type.".into()))?
+            .shape;
+        let cells = syntax
+            .cells
+            .0
+            .into_iter()
+            .map(|names| resolve(names, ctx))
+            .collect::<Result<Vec<_>, _>>()?;
+        Self::from_cells(syntax.tensor, shape, cells, syntax.body, syntax.result)
+            .map_err(EmitError::Custom)
     }
 }
 
@@ -116,14 +102,9 @@ impl PrettyPrint for TensorUpdate {
                 + doc.intersperse(cell.iter().map(|v| doc.print_ssa_ref(*v)), doc.text(", "))
                 + doc.text(")")
         };
-        let cells = match self.shape {
-            Some(_) => {
-                doc.text("[")
-                    + doc.intersperse(self.cells().map(tuple), doc.text(", "))
-                    + doc.text("]")
-            }
-            None => tuple(&self.indices),
-        };
+        let cells = doc.text("[")
+            + doc.intersperse(self.cells().map(tuple), doc.text(", "))
+            + doc.text("]");
         let name = namespace
             .iter()
             .copied()

@@ -5,18 +5,15 @@ use squin::Rule;
 const BELL: &str = include_str!("../examples/bell.kirin");
 
 #[test]
-fn updates_reject_aliases_bounds_and_unchecked_offsets() {
+fn updates_reject_aliases_bounds_and_the_flat_offset_form() {
     for (definition, expected) in [
-        ("constant 0 -> Int", "offset 0 occurs twice"),
-        ("constant 2 -> Int", "offset 2 is outside"),
-        ("constant -1 -> Int", "offset -1 is outside"),
-        ("add %zero, %n -> Int", "a constant offset"),
+        ("constant 0 -> Int", "distinct cells"),
+        ("constant 2 -> Int", "axis 0 of length 2"),
+        ("constant -1 -> Int", "axis 0 of length 2"),
     ] {
-        let text = BELL
-            .replace("[(%zero), (%one)]", "(%zero, %one)")
-            .replace("constant 1 -> Int", definition);
+        let text = BELL.replace("constant 1 -> Int", definition);
         let Err(common::Rejected::Invalid(issues)) = common::check(&text) else {
-            panic!("The verifier must reject the offsets.")
+            panic!("The verifier must reject the coordinates.")
         };
         assert!(
             issues
@@ -25,6 +22,11 @@ fn updates_reject_aliases_bounds_and_unchecked_offsets() {
             "{issues:?}"
         );
     }
+    let flat = BELL.replace("[(%zero), (%one)]", "(%zero, %one)");
+    assert!(matches!(
+        common::check(&flat),
+        Err(common::Rejected::Parse(_))
+    ));
 }
 
 #[test]

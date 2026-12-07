@@ -24,10 +24,7 @@ impl<'a, L: Language> Interpretable<DotEmitter<'a, L>, EmitDot> for TensorUpdate
                         .map(|value| value.parse::<u64>())
                         .collect::<Result<Vec<_>, _>>()
                         .ok()?;
-                    let offset = match self.shape {
-                        Some(shape) => shape.offset(&values)?,
-                        None => *values.first()?,
-                    };
+                    let offset = self.shape.offset(&values)?;
                     Some(offset.to_string())
                 })
                 .collect();

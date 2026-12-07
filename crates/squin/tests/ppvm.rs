@@ -218,3 +218,48 @@ fn an_arm_never_takes_the_index_of_a_qubit_that_only_the_other_arm_frees() {
         free %q2; %n = constant 0 -> Int; yield %n;";
     assert_eq!(common::ppvm::run(&common::kernel("", body)), [Zero, One]);
 }
+
+#[cfg(feature = "ppvm")]
+#[test]
+fn ppvm_records_independent_measurements_in_text_order() {
+    use ppvm_vihaco::measurements::MeasurementOutcome::{One, Zero};
+    // The kernel measures `%b` first in the text, so its zero comes first.
+    let body = "%a0 = alloc; %b0 = alloc; %a1 = x %a0;
+        %b1, %mb = measure %b0; %a2, %ma = measure %a1;
+        free %a2; free %b1; %n = constant 0 -> Int; yield %n;";
+    assert_eq!(common::ppvm::run(&common::kernel("", body)), [Zero, One]);
+}
+
+#[cfg(feature = "ppvm")]
+#[test]
+fn an_if_on_a_known_condition_writes_only_the_arm_that_runs() {
+    use ppvm_vihaco::measurements::MeasurementOutcome::One;
+    let body = "%c = constant false -> Bool; %q0 = alloc;
+        %q1 = if %c (%q0) then digraph ^t(%a: Wire) {
+          %n = alloc; free %a; yield %n;
+        } else digraph ^e(%a: Wire) {
+          %a1 = x %a; yield %a1;
+        } -> Wire;
+        %q2, %m = measure %q1; free %q2; %k = constant 0 -> Int; yield %k;";
+    let program = common::kernel("", body);
+    assert!(!common::gates(&program).contains("reset"));
+    assert_eq!(common::ppvm::run(&program), [One]);
+}
+
+#[cfg(feature = "ppvm")]
+#[test]
+fn a_for_with_a_run_time_step_of_zero_runs_its_body_zero_times() {
+    use ppvm_vihaco::measurements::MeasurementOutcome::Zero;
+    // `%step` comes from a measurement, so only the program learns that it is 0.
+    let body = "%z = alloc; %z1, %mz = measure %z; free %z1;
+        %zero = constant 0 -> Int; %one = constant 1 -> Int; %three = constant 3 -> Int;
+        %c = is_one %mz;
+        %step = if %c () then digraph ^t() { %s = constant 1 -> Int; yield %s; }
+          else digraph ^e() { %s = constant 0 -> Int; yield %s; } -> Int;
+        %q0 = alloc;
+        %q1 = for %zero..%three step %step (%q0) do digraph ^body(%i: Int, %q: Wire) {
+          %q2 = x %q; yield %q2;
+        } -> Wire;
+        %q3, %m = measure %q1; free %q3; yield %zero;";
+    assert_eq!(common::ppvm::run(&common::kernel("", body)), [Zero, Zero]);
+}

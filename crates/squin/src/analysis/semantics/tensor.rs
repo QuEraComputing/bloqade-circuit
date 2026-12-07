@@ -52,16 +52,13 @@ where
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
         let tensor = interp.read(self.tensor)?;
-        let indices = if let Some(shape) = self.shape {
-            self.cells()
-                .map(|cell| {
-                    let values = interp.read_many(cell)?;
-                    Ok(I::Value::tensor_offset(shape, &values.0))
-                })
-                .collect::<Result<Product<_>, I::Error>>()?
-        } else {
-            interp.read_many(&self.indices)?
-        };
+        let indices = self
+            .cells()
+            .map(|cell| {
+                let values = interp.read_many(cell)?;
+                Ok(I::Value::tensor_offset(self.shape, &values.0))
+            })
+            .collect::<Result<Product<_>, I::Error>>()?;
         let elements = indices
             .iter()
             .map(|index| I::Value::element(&tensor, index))

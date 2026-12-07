@@ -14,7 +14,7 @@ use crate::emit::ppvm::operand::Operand;
 use crate::emit::ppvm::{EmitPpvm, PpvmEmitter, PpvmError};
 use crate::ir::Squin;
 use crate::ir::dialects::register::*;
-use crate::ir::traits::Threads;
+use crate::ir::origin::{self, Lender};
 
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for AllocRegister {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
@@ -63,40 +63,24 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Borrow {
 ///
 /// The register table of a run-time `borrow` stays a constant only if each
 /// qubit goes back to its own element. At a known index, the address
-/// analysis already follows the qubit to its new element. The check follows
-/// the wire back through gates and channels only. A wire that comes out of
-/// an `if` or a loop passes the check.
+/// analysis already follows the qubit to its new element. If the walk of
+/// `ir::origin` cannot tell where the wire comes from, the check passes.
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Release {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         if matches!(emitter.addresses.of(self.slot), Address::Int(_)) {
             return Ok(());
         }
-        match lender(emitter.program, self.wire) {
-            Some(borrow) if SSAValue::from(borrow.slot) != self.slot => {
-                Err(PpvmError::Unsupported(
-                    "a `release` at a run-time index of a wire that another slot lent".into(),
-                ))
-            }
-            _ => Ok(()),
-        }
-    }
-}
-
-/// Follow `wire` back through the gates that continue it, and return the `borrow` that lent it.
-fn lender(stage: &StageInfo<Squin>, mut wire: SSAValue) -> Option<Borrow> {
-    loop {
-        let SSAKind::Result(statement, _) = *wire.expect_info(stage).kind() else {
-            return None;
+        let own = |borrow: Statement| match borrow.definition(emitter.program) {
+            Squin::Register(RegisterOp::Borrow(borrow)) => SSAValue::from(borrow.slot) == self.slot,
+            _ => false,
         };
-        let definition = statement.definition(stage);
-        if let Squin::Register(RegisterOp::Borrow(borrow)) = definition {
-            return (SSAValue::from(borrow.wire) == wire).then(|| borrow.clone());
+        match origin::lender(emitter.program, self.wire) {
+            Lender::Borrow(borrow) if own(borrow) => Ok(()),
+            Lender::Unknown => Ok(()),
+            _ => Err(PpvmError::Unsupported(
+                "a `release` at a run-time index of a wire that another slot lent".into(),
+            )),
         }
-        let pairs = definition.threads();
-        wire = pairs
-            .iter()
-            .find(|(_, out)| SSAValue::from(*out) == wire)?
-            .0;
     }
 }
 

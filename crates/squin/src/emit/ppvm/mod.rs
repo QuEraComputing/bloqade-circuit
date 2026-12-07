@@ -16,6 +16,13 @@
 //! known only at run time gets its qubit index from a register table at run
 //! time. A rule that owns a body walks that body once and writes labels and
 //! branches around it, so a loop body appears once in the program.
+//!
+//! ppvm records the outcomes in the order that the program measures. The
+//! emitter walks each graph with `query::graph_order`, so two measurements
+//! that share no value keep their order in the graph's node list. For a
+//! parsed program, that is the text order. `rewrite::inline` adds the nodes
+//! of a callee at the end of the node list, so after inlining, read each
+//! outcome through its `MeasurementResult` value.
 
 mod engine;
 mod error;

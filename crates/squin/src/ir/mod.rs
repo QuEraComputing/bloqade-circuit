@@ -8,6 +8,7 @@
 pub mod dialects;
 mod language;
 pub(crate) mod macros;
+pub mod origin;
 pub mod query;
 pub mod traits;
 pub mod types;

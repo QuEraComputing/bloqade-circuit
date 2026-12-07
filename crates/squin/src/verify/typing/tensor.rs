@@ -98,37 +98,34 @@ impl Typed for TensorUpdate {
         if tensor.lent != 0 {
             typing.fail(self.tensor, "a tensor with all its elements in place");
         }
-        if let Some(shape) = self.shape {
-            if shape != tensor.shape || shape.index_limit().is_none() {
-                typing.fail(
-                    self.tensor,
-                    "the declared coordinate shape with known dimensions that fit an integer index",
-                );
-                return;
-            }
-            let mut seen = HashSet::new();
-            for cell in self.cells() {
-                typing.arity(shape.dimensions().len(), cell.len());
-                let mut key = Vec::new();
-                for (axis, (&coordinate, &dim)) in cell.iter().zip(shape.dimensions()).enumerate() {
-                    typing.exact(coordinate, SquinType::Number(ArithType::I64));
-                    let value = typing.integer_constant(coordinate);
-                    if let (Some(i), Length::Known(n)) = (value, dim)
-                        && !u64::try_from(i).is_ok_and(|i| i < n)
-                    {
-                        typing.fail(
-                            coordinate,
-                            format!("a coordinate within axis {axis} of length {n}, found {i}"),
-                        );
-                    }
-                    key.push(value.ok_or(coordinate));
+        let shape = self.shape;
+        if shape != tensor.shape || shape.index_limit().is_none() {
+            typing.fail(
+                self.tensor,
+                "the declared coordinate shape with known dimensions that fit an integer index",
+            );
+            return;
+        }
+        let mut seen = HashSet::new();
+        for cell in self.cells() {
+            typing.arity(shape.dimensions().len(), cell.len());
+            let mut key = Vec::new();
+            for (axis, (&coordinate, &dim)) in cell.iter().zip(shape.dimensions()).enumerate() {
+                typing.exact(coordinate, SquinType::Number(ArithType::I64));
+                let value = typing.integer_constant(coordinate);
+                if let (Some(i), Length::Known(n)) = (value, dim)
+                    && !u64::try_from(i).is_ok_and(|i| i < n)
+                {
+                    typing.fail(
+                        coordinate,
+                        format!("a coordinate within axis {axis} of length {n}, found {i}"),
+                    );
                 }
-                if !seen.insert(key) {
-                    typing.fail(self.tensor, "distinct cells in a tensor update");
-                }
+                key.push(value.ok_or(coordinate));
             }
-        } else {
-            self.check_offsets(typing, tensor.shape.size());
+            if !seen.insert(key) {
+                typing.fail(self.tensor, "distinct cells in a tensor update");
+            }
         }
         let count = self.cells().len();
         typing.arity(count, typing.edge_port_count(self.body));
@@ -136,27 +133,6 @@ impl Typed for TensorUpdate {
             typing.arity(count, values.len());
             for value in values {
                 typing.exact(value, tensor.element.ty());
-            }
-        }
-    }
-}
-
-impl TensorUpdate {
-    fn check_offsets<C: TypeCheck>(&self, typing: &mut C, size: Length) {
-        let mut seen = HashSet::new();
-        for &index in &self.indices {
-            typing.exact(index, SquinType::Number(ArithType::I64));
-            match (typing.integer_constant(index), size) {
-                (Some(i), Length::Known(n)) if u64::try_from(i).is_ok_and(|i| i < n) => {
-                    if !seen.insert(i) {
-                        typing.fail(index, format!("a distinct offset, offset {i} occurs twice"));
-                    }
-                }
-                (Some(i), Length::Known(n)) => typing.fail(
-                    index,
-                    format!("an offset in bounds, offset {i} is outside a tensor of size {n}"),
-                ),
-                _ => typing.fail(index, "a constant offset into a tensor of known size"),
             }
         }
     }

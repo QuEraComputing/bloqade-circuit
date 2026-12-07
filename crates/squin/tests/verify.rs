@@ -574,3 +574,15 @@ fn a_while_with_an_edge_port_that_no_result_carries_fails() {
                 yield %n;";
     assert_eq!(rules("", body), [Rule::Type]);
 }
+
+#[test]
+fn a_constant_loop_step_must_be_positive() {
+    for step in ["0", "-1"] {
+        let body = format!(
+            "%zero = constant 0 -> Int; %two = constant 2 -> Int; %step = constant {step} -> Int;
+             %n = for %zero..%two step %step () do digraph ^body(%i: Int) {{ yield; }};
+             yield %zero;"
+        );
+        assert_eq!(rules("", &body), [Rule::Type], "step {step}");
+    }
+}

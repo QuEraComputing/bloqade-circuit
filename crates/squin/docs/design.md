@@ -143,7 +143,7 @@ pub enum TensorOp {
 pub struct TensorUpdate {
     pub tensor: SSAValue,
     pub indices: Vec<SSAValue>,   // the cells, flattened in axis order
-    pub shape: Option<Shape>,
+    pub shape: Shape,
     pub body: DiGraph,
     pub result: ResultValue,
 }
@@ -285,4 +285,4 @@ cpu::cpu.cond_br @l1, @l0
 ## 12. Alternatives and limits
 
 - **Alternatives:** a CFG of blocks with `circuit` regions, qubit references that gates change in place, and a record token that orders measurements. Each one adds a boundary or a hidden order that the graph form avoids.
-- **Limits:** a wire tensor has two forms of element access, `borrow` with `release` and `tensor.update`. `alloc_register` takes a size that its result type already gives. ppvm needs a kernel without calls.
+- **Limits:** a wire tensor has two forms of element access: `tensor.update` for a scoped update at compile-time coordinates, and `borrow` with `release` for an element at a run-time index. `alloc_register` takes a size that its result type already gives. ppvm needs a kernel without calls, and it records independent measurements in the node order of the graph.

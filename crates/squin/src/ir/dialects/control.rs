@@ -40,6 +40,8 @@ pub struct If {
 /// Port 0 of the graph receives the index. The next ports receive `inputs`.
 /// The graph yields one value for each edge port after the index, and the
 /// next run receives those values. After the last run they become `results`.
+/// The verifier rejects a constant step of 0 or less, and ppvm runs the body
+/// zero times for such a step that it learns only at run time.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]

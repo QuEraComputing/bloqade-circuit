@@ -8,6 +8,7 @@ use kirin::prelude::*;
 use super::PpvmEmitter;
 use super::PpvmError;
 use super::locals::Slot;
+use crate::analysis::address::Address;
 use crate::ir::query;
 
 impl PpvmEmitter<'_> {
@@ -16,7 +17,8 @@ impl PpvmEmitter<'_> {
     /// Port `k` of an arm shares the slots of `inputs[k]`, because no node of
     /// the arm can change an input. A wire result whose qubit the analysis
     /// does not know gets a `u64` slot, and each arm stores the qubit index of
-    /// its yield there.
+    /// its yield there. If the address analysis knows the condition, the
+    /// program holds only the arm that runs, because the analysis skips the other arm.
     pub(super) fn branch(
         &mut self,
         condition: SSAValue,
@@ -25,6 +27,9 @@ impl PpvmEmitter<'_> {
         results: &[SSAValue],
     ) -> Result<(), PpvmError> {
         let targets = self.define_all_carried(results)?;
+        if let Address::Bool(taken) = self.addresses.of(condition) {
+            return self.arm(arms[usize::from(!taken)], inputs, &targets);
+        }
         let labels = [self.label(), self.label()];
         let join = self.label();
         self.load(condition)?;
@@ -35,18 +40,28 @@ impl PpvmEmitter<'_> {
         for (arm, label) in arms.into_iter().zip(labels) {
             self.qubits.restart(&start);
             self.line(format!("cpu::cpu.label {label}"));
-            for (port, input) in query::ports(self.program, arm).into_iter().zip(inputs) {
-                self.alias(port, *input)?;
-            }
-            self.graph(arm)?;
-            let yields = query::yields(self.program, arm);
-            self.copy(&yields, &targets)?;
+            self.arm(arm, inputs, &targets)?;
             self.line(format!("cpu::cpu.br {join}"));
             ends.push(self.qubits.arm_end(&start));
         }
         self.qubits.join(&start, &ends);
         self.line(format!("cpu::cpu.label {join}"));
         Ok(())
+    }
+
+    /// Run the graph of one arm on `inputs`, and copy its yields into `targets`.
+    fn arm(
+        &mut self,
+        arm: DiGraph,
+        inputs: &[SSAValue],
+        targets: &[Vec<Slot>],
+    ) -> Result<(), PpvmError> {
+        for (port, input) in query::ports(self.program, arm).into_iter().zip(inputs) {
+            self.alias(port, *input)?;
+        }
+        self.graph(arm)?;
+        let yields = query::yields(self.program, arm);
+        self.copy(&yields, targets)
     }
 
     /// Rerun `body` until its stop flag is true, as a `while` does.
@@ -88,6 +103,13 @@ impl PpvmEmitter<'_> {
         let index_slots = self.carried(&[*index], &[start])?;
         let slots = self.carried(rest, inputs)?;
         let (head, run, done) = (self.label(), self.label(), self.label());
+        // A step of 0 or less runs the body zero times. A known positive step needs no check.
+        if !matches!(self.addresses.of(step), Address::Int(1..)) {
+            self.line("cpu::cpu.const i64, 0".to_string());
+            self.load(step)?;
+            self.line("cpu::cpu.lt i64".to_string());
+            self.line(format!("cpu::cpu.cond_br {head}, {done}"));
+        }
         self.line(format!("cpu::cpu.label {head}"));
         self.load(*index)?;
         self.load(end)?;

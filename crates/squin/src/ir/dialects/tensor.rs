@@ -27,13 +27,8 @@ pub struct TensorUpdate {
     pub tensor: SSAValue,
     /// Store each cell's coordinates in axis order so Kirin can visit every operand.
     pub indices: Vec<SSAValue>,
-    /// Older updates use a single flat offset for each cell.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    #[kirin(default)]
-    pub shape: Option<Shape>,
+    /// Give the number of coordinates of each cell, one for each axis.
+    pub shape: Shape,
     pub body: DiGraph,
     pub result: ResultValue,
 }
@@ -56,15 +51,15 @@ impl TensorUpdate {
         Ok(Self {
             tensor,
             indices: cells.into_iter().flatten().collect(),
-            shape: Some(shape),
+            shape,
             body,
             result,
         })
     }
 
+    /// Return the coordinates of each selected cell, one coordinate for each axis.
     pub fn cells(&self) -> std::slice::Chunks<'_, SSAValue> {
-        self.indices
-            .chunks(self.shape.map_or(1, |shape| shape.dimensions().len()))
+        self.indices.chunks(self.shape.dimensions().len())
     }
 }
 
