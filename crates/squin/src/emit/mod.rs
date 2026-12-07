@@ -54,36 +54,43 @@ macro_rules! inline_first {
 
 pub(crate) use inline_first;
 
-/// Return the row-major offset of each cell of `update`, or describe why the emitter cannot know them.
+/// Return the row-major offset of each cell of `update`, or `None` for a cell that only the run time knows.
+///
+/// The result is an error for a known coordinate outside the shape and for
+/// two known cells with one offset.
 fn tensor_offsets(
     update: &crate::ir::dialects::tensor::TensorUpdate,
     addresses: &crate::analysis::address::Addresses<'_>,
-) -> Result<Vec<usize>, String> {
+) -> Result<Vec<Option<usize>>, String> {
+    use crate::analysis::address::Address;
     let mut seen = std::collections::HashSet::new();
-    update
-        .cells()
-        .map(|cell| {
-            let coordinates =
-                cell.iter()
-                    .map(|value| match addresses.of(*value) {
-                        crate::analysis::address::Address::Int(i) => u64::try_from(i)
-                            .map_err(|_| format!("a negative tensor coordinate {i}")),
-                        _ => Err(String::from(
-                            "a tensor update with coordinates unknown at compile time",
-                        )),
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-            let shape = update.shape;
-            let offset = shape.offset(&coordinates).ok_or_else(|| {
-                format!("tensor coordinates {coordinates:?} outside shape {shape}")
-            })?;
-            if !seen.insert(offset) {
-                return Err(format!(
-                    "a tensor update that selects cell {coordinates:?} twice"
-                ));
+    let shape = update.shape;
+    let mut offsets = Vec::new();
+    for cell in update.cells() {
+        let mut coordinates = Vec::new();
+        for value in cell {
+            match addresses.of(*value) {
+                Address::Int(i) => coordinates.push(
+                    u64::try_from(i).map_err(|_| format!("a negative tensor coordinate {i}"))?,
+                ),
+                _ => break,
             }
-            usize::try_from(offset)
-                .map_err(|_| format!("a tensor offset {offset} that exceeds the address range"))
-        })
-        .collect()
+        }
+        if coordinates.len() < cell.len() {
+            offsets.push(None);
+            continue;
+        }
+        let offset = shape
+            .offset(&coordinates)
+            .ok_or_else(|| format!("tensor coordinates {coordinates:?} outside shape {shape}"))?;
+        if !seen.insert(offset) {
+            return Err(format!(
+                "a tensor update that selects cell {coordinates:?} twice"
+            ));
+        }
+        let offset = usize::try_from(offset)
+            .map_err(|_| format!("a tensor offset {offset} that exceeds the address range"))?;
+        offsets.push(Some(offset));
+    }
+    Ok(offsets)
 }

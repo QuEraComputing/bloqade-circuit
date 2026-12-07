@@ -126,7 +126,7 @@ where
             let (cells, extra) = values.0.split_at(self.indices.len());
             let mut tensor = self.tensor;
             for (index, value) in self.indices.iter().zip(cells) {
-                tensor = V::replaced(&tensor, index, value.clone()).0;
+                tensor = V::updated(&tensor, index, value.clone());
             }
             Some(
                 std::iter::once(tensor)

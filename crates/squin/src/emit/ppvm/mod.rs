@@ -34,6 +34,7 @@ mod quantum;
 mod rules;
 mod source;
 mod table;
+mod trace;
 
 use kirin_interpreter::dialect::{SemanticKey, SparseForwardShape};
 

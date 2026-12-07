@@ -12,6 +12,7 @@ use kirin::prelude::*;
 use super::PpvmEmitter;
 use super::PpvmError;
 use super::locals::{Kind, Slot};
+use crate::ir::types::Shape;
 
 impl PpvmEmitter<'_> {
     /// Lend element `index` of `register` to `wire`, with `index` known only at run time.
@@ -32,6 +33,34 @@ impl PpvmEmitter<'_> {
         self.line("cpu::cpu.get_item".to_string());
         self.store_into(&[slot]);
         self.set(wire, vec![slot])
+    }
+
+    /// Give `port` the qubit index of the cell at `coordinates` of `register`, which only the run time knows.
+    ///
+    /// The program computes the row-major offset of the cell from the
+    /// coordinates and the dimensions of `shape`, reads the qubit index from
+    /// the register table, and stores it in a new `u64` slot.
+    pub(super) fn cell_at_run_time(
+        &mut self,
+        register: SSAValue,
+        coordinates: &[SSAValue],
+        shape: Shape,
+        port: SSAValue,
+    ) -> Result<(), PpvmError> {
+        let qubits = self.qubits.indices_of(register)?;
+        let (table, _) = self.table(qubits);
+        let slot = self.fresh_slot(Kind::U64);
+        self.line(format!("cpu::cpu.load heap_ref, {table}"));
+        self.line("cpu::cpu.const i64, 0".to_string());
+        for (coordinate, dim) in coordinates.iter().zip(shape.dimensions()) {
+            self.line(format!("cpu::cpu.const i64, {dim}"));
+            self.line("cpu::cpu.mul i64".to_string());
+            self.load(*coordinate)?;
+            self.line("cpu::cpu.add i64".to_string());
+        }
+        self.line("cpu::cpu.get_item".to_string());
+        self.store_into(&[slot]);
+        self.set(port, vec![slot])
     }
 
     /// Return the slot of the table that holds `qubits`, and build the table in the prologue once.

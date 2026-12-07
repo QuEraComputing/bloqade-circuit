@@ -128,6 +128,14 @@ impl Typed for TensorUpdate {
             }
         }
         let count = self.cells().len();
+        // The compiler cannot prove that two run-time cells of a wire tensor differ.
+        let known = |c: &SSAValue| typing.integer_constant(*c).is_some();
+        if tensor.element.ty().is_linear() && count > 1 && !self.indices.iter().all(known) {
+            typing.fail(
+                self.tensor,
+                "constant coordinates in an update of two or more wire cells",
+            );
+        }
         let extra = self.inputs.len();
         typing.arity(extra, self.outputs.len());
         typing.arity(count + extra, typing.edge_port_count(self.body));

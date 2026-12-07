@@ -2,7 +2,7 @@
 //!
 //! A classical tensor has one slot for each element, and a statement on it
 //! writes no instruction. An element at a known index shares the slot of the
-//! tensor. `tensor.update` writes the instructions of its graph once.
+//! tensor. The rule of `tensor.update` lives in `update.rs`.
 
 use kirin::prelude::*;
 use kirin_interpreter::dialect::Interpretable;
@@ -10,8 +10,7 @@ use kirin_interpreter::dialect::Interpretable;
 use super::unsupported;
 use crate::analysis::address::Address;
 use crate::emit::ppvm::{EmitPpvm, PpvmEmitter, PpvmError};
-use crate::ir::dialects::tensor::{Get, Len, New, Offset, Set, TensorUpdate};
-use crate::ir::query;
+use crate::ir::dialects::tensor::{Get, Len, New, Offset, Set};
 
 /// Return the position that `index` names in a tensor of `count` elements.
 ///
@@ -98,47 +97,4 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Offset {
         emitter.line(format!("cpu::cpu.label {done}"));
         emitter.result(self.result.into())
     }
-}
-
-/// Run the graph once. Each extra port shares the slots of its input, and each extra result shares the slots of its yield.
-impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for TensorUpdate {
-    fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let indices =
-            crate::emit::tensor_offsets(self, emitter.addresses).map_err(PpvmError::Unsupported)?;
-        let ports = query::ports(emitter.program, self.body);
-        let count = indices.len();
-        for (port, input) in ports.iter().skip(count).zip(&self.inputs) {
-            emitter.alias(*port, *input)?;
-        }
-        if self.tensor.expect_info(emitter.program).ty().is_linear() {
-            emitter.graph(self.body)?;
-            return extra_results(self, emitter);
-        }
-        let mut slots = emitter.slots_of(self.tensor)?;
-        if indices.iter().any(|&index| index >= slots.len()) {
-            return Err(unsupported("an index outside the stored tensor"));
-        }
-        for (port, &index) in ports.into_iter().zip(&indices) {
-            emitter.set(port, vec![slots[index]])?;
-        }
-        emitter.graph(self.body)?;
-        for (value, index) in query::yields(emitter.program, self.body)
-            .into_iter()
-            .zip(indices)
-        {
-            slots[index] = emitter.slots_of(value)?[0];
-        }
-        emitter.set(self.result.into(), slots)?;
-        extra_results(self, emitter)
-    }
-}
-
-/// Let each extra result of `update` share the slots of the yield after the cell yields.
-fn extra_results(update: &TensorUpdate, emitter: &mut PpvmEmitter<'_>) -> Result<(), PpvmError> {
-    let yields = query::yields(emitter.program, update.body);
-    let count = yields.len() - update.outputs.len().min(yields.len());
-    for (output, value) in update.outputs.iter().zip(&yields[count..]) {
-        emitter.alias((*output).into(), *value)?;
-    }
-    Ok(())
 }

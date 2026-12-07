@@ -50,19 +50,21 @@ fn the_verifier_rejects_axis_overflow_and_duplicate_cells() {
 }
 
 #[test]
-fn the_ppvm_emitter_rejects_two_coordinates_that_select_one_cell() {
+fn two_wire_cells_need_constant_coordinates() {
     let text = GRID
         .replace(
             "%one = constant 1 -> Int;",
             "%one = sub %zero, %zero -> Int;",
         )
         .replace("(%one, %zero)", "(%one, %two)");
-    let program = common::check(&text).unwrap();
+    let Err(common::Rejected::Invalid(issues)) = common::check(&text) else {
+        panic!("The verifier must reject a computed coordinate in a two-cell update.");
+    };
     assert!(
-        squin::emit::ppvm::emit(&program, "kernel", "main")
-            .unwrap_err()
-            .to_string()
-            .contains("twice")
+        issues
+            .iter()
+            .any(|issue| issue.to_string().contains("constant coordinates")),
+        "{issues:?}"
     );
 }
 

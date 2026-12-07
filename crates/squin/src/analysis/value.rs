@@ -23,6 +23,13 @@ pub trait QuantumValue: Sized {
     /// Put `wire` at `index` of `register`, and return the new register and the old qubit.
     fn replaced(register: &Self, index: &Self, wire: Self) -> (Self, Self);
 
+    /// Put `value` at `index` of `register`, and return the new register.
+    ///
+    /// A `tensor.update` uses this rule for each cell. If the domain does not
+    /// know the index, the result is `register`, because the ppvm emitter
+    /// checks that a run-time cell gets back the qubit of its port.
+    fn updated(register: &Self, index: &Self, value: Self) -> Self;
+
     /// Put the qubit of `wire` at the index that `slot` holds, and return the new register.
     ///
     /// If the domain does not know the index, the result is `register`. The
