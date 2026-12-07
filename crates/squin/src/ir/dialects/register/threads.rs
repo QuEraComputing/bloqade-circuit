@@ -3,10 +3,10 @@
 use smallvec::smallvec;
 
 use super::*;
-use crate::ir::macros::plain;
+use crate::ir::macros::no_threads;
 use crate::ir::traits::{Pairs, Threads};
 
-plain!(Threads, for AllocRegister, FreeRegister, Pack, Split, Join);
+no_threads!(AllocRegister, FreeRegister, Pack, Split, Join);
 
 impl Threads for LengthOf {
     fn threads(&self) -> Pairs {

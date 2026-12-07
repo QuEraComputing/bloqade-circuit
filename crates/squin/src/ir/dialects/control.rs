@@ -13,8 +13,7 @@
 use kirin::prelude::*;
 use kirin_interpreter::Interpretable;
 
-use crate::ir::macros::{delegate, plain};
-use crate::ir::traits::Threads;
+use crate::ir::macros::{delegate, no_threads};
 use crate::ir::types::SquinType;
 
 /// Run `then_body` if `condition` holds and `else_body` if it does not.
@@ -86,4 +85,4 @@ delegate!(Control { If, For, While });
 
 // A run can allocate, free and measure qubits, so a result does not always
 // continue the input at its position.
-plain!(Threads, for If, For, While);
+no_threads!(If, For, While);

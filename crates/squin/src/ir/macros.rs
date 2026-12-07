@@ -1,12 +1,16 @@
 //! Generate the trait impls that repeat for each statement.
 
-/// Implement a trait with its default methods for each listed type.
+/// Implement `Threads` for each listed statement as a statement that continues none of its operands.
 ///
-/// `plain!(Threads, for Alloc, Free);` writes `impl Threads for Alloc {}`
-/// and the same line for `Free`.
-macro_rules! plain {
-    ($trait:path, for $($statement:ty),+ $(,)?) => {
-        $(impl $trait for $statement {})+
+/// `no_threads!(Alloc, Free);` makes `threads` return no pairs for `Alloc`
+/// and for `Free`.
+macro_rules! no_threads {
+    ($($statement:ty),+ $(,)?) => {
+        $(impl $crate::ir::traits::Threads for $statement {
+            fn threads(&self) -> $crate::ir::traits::Pairs {
+                $crate::ir::traits::Pairs::new()
+            }
+        })+
     };
 }
 
@@ -27,4 +31,4 @@ macro_rules! delegate {
     };
 }
 
-pub(crate) use {delegate, plain};
+pub(crate) use {delegate, no_threads};

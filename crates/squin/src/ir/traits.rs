@@ -16,8 +16,7 @@ pub type Pairs = SmallVec<[(SSAValue, ResultValue); 2]>;
 pub trait Threads {
     /// Return each linear operand with the result that continues it.
     ///
-    /// The default is for a statement that continues none of its operands.
-    fn threads(&self) -> Pairs {
-        Pairs::new()
-    }
+    /// A statement that continues none of its operands implements this
+    /// trait through the macro `no_threads!`, which returns no pairs.
+    fn threads(&self) -> Pairs;
 }

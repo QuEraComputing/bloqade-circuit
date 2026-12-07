@@ -9,11 +9,10 @@
 // reports that code at the fields of this file.
 #![allow(clippy::redundant_field_names)]
 
-use crate::ir::macros::{delegate, plain};
+use crate::ir::macros::{delegate, no_threads};
 use kirin::prelude::*;
 use kirin_interpreter::Interpretable;
 
-use crate::ir::traits::Threads;
 use crate::ir::types::SquinType;
 
 /// Tell whether `result` found the qubit in the zero state.
@@ -66,4 +65,4 @@ delegate!(MeasurementOp {
     IsLost
 });
 
-plain!(Threads, for IsZero, IsOne, IsLost);
+no_threads!(IsZero, IsOne, IsLost);

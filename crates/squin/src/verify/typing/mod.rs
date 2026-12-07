@@ -34,9 +34,7 @@ use crate::ir::Squin;
 /// State the types that a statement needs for its operands and results.
 pub trait Typed {
     /// Check the types of the statement and record each mismatch in `typing`.
-    ///
-    /// The default is for a statement that accepts every type.
-    fn check<C: TypeCheck>(&self, _typing: &mut C) {}
+    fn check<C: TypeCheck>(&self, typing: &mut C);
 }
 
 delegate!(Squin {

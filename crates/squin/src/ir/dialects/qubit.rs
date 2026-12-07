@@ -8,7 +8,7 @@ use kirin::prelude::*;
 use kirin_interpreter::Interpretable;
 use smallvec::smallvec;
 
-use crate::ir::macros::{delegate, plain};
+use crate::ir::macros::{delegate, no_threads};
 use crate::ir::traits::{Pairs, Threads};
 use crate::ir::types::SquinType;
 
@@ -78,7 +78,7 @@ delegate!(QubitOp {
     Reset
 });
 
-plain!(Threads, for Alloc, Free);
+no_threads!(Alloc, Free);
 
 impl Threads for Measure {
     fn threads(&self) -> Pairs {

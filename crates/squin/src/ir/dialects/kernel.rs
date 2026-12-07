@@ -6,7 +6,7 @@
 
 use kirin::prelude::*;
 
-use crate::ir::traits::Threads;
+use crate::ir::macros::no_threads;
 use crate::ir::types::SquinType;
 
 /// Define a function whose body is the graph `body`.
@@ -24,4 +24,4 @@ pub struct Kernel {
     pub sig: Signature<SquinType>,
 }
 
-impl Threads for Kernel {}
+no_threads!(Kernel);

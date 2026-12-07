@@ -11,8 +11,7 @@ use kirin::prelude::*;
 use kirin_arith::ArithType;
 
 use crate::ir::dialects::register::Pack;
-use crate::ir::macros::plain;
-use crate::ir::traits::Threads;
+use crate::ir::macros::no_threads;
 use crate::ir::types::{Element, Length, Shape, SquinType};
 
 /// Form an array that holds `values` in operand order.
@@ -108,4 +107,4 @@ impl New {
     }
 }
 
-plain!(Threads, for New, Get, Set, Len, Offset);
+no_threads!(New, Get, Set, Len, Offset);

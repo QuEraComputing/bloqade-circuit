@@ -15,8 +15,7 @@ use kirin_interpreter::Interpretable;
 
 pub use access::{Get, Len, New, Offset, Set};
 
-use crate::ir::macros::delegate;
-use crate::ir::traits::Threads;
+use crate::ir::macros::{delegate, no_threads};
 use crate::ir::types::{Shape, SquinType};
 
 /// Run the body on the selected cells and store each yield at its input position.
@@ -63,7 +62,7 @@ impl TensorUpdate {
     }
 }
 
-impl Threads for TensorUpdate {}
+no_threads!(TensorUpdate);
 
 /// Hold one statement of the tensor dialect.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint, Interpretable)]
