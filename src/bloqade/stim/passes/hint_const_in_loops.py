@@ -306,7 +306,6 @@ class HintConstInLoops(Pass):
 
     Composes PropagateInitializerHints (for For-level hint/type propagation)
     with per-statement hinting rules (HintConstant, HintTupleNew, etc.).
-    Also installs the early-terminating constprop override for scf.For.
     """
 
     def unsafe_run(self, mt: ir.Method) -> RewriteResult:

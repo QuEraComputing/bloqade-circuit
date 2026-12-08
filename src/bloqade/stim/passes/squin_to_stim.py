@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from kirin.passes import HintConst
 from kirin.rewrite import (
     Walk,
     Chain,
@@ -35,7 +36,6 @@ from bloqade.analysis.measure_id import MeasurementIDAnalysis
 from bloqade.stim.passes.flatten import Flatten
 from bloqade.analysis.observable_idx import ObservableIdxAnalysis
 from bloqade.stim.passes.cleanup_non_stim import RemoveDeadNonStimStatements
-from bloqade.stim.passes.constprop_override import StimHintConst
 from bloqade.stim.passes.hint_const_in_loops import HintConstInLoops
 from bloqade.stim.analysis.from_squin_validation import StimFromSquinValidation
 
@@ -115,7 +115,7 @@ class SquinToStimPass(Pass):
         # --- measurement ID analysis ---
         analysis_dialects = mt.dialects.add(record_idx_helper_dialect)
         rewrite_result = (
-            StimHintConst(analysis_dialects, no_raise=self.no_raise)
+            HintConst(analysis_dialects, no_raise=self.no_raise)
             .unsafe_run(mt)
             .join(rewrite_result)
         )
