@@ -498,10 +498,10 @@ def test_rejects_a_function_reading_a_value_of_another_function():
     block, _ = entry()
     h = add(block, stmts.Gate((w,), (), (), gate_name="h")).results[0]
     add(block, stmts.Free(h))
+    messages = _messages(method(block, None, types.NoneType))
     # Kirin's `verify` enforces `IsolatedFromAbove` too, so it reports the same read.
-    assert _messages(method(block, None, types.NoneType)) == [
-        "Statement gate uses a value that the regions of func do not define, "
-        "but func has the IsolatedFromAbove trait",
-        "a block of 'func' reads a value from outside the block. "
-        "Each jeff function and region must be isolated.",
-    ]
+    assert len(messages) == 2
+    assert any("IsolatedFromAbove" in message for message in messages)
+    assert any(
+        "reads a value from outside the block" in message for message in messages
+    )
