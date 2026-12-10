@@ -53,7 +53,7 @@ tsim = [
     "bloqade-tsim>=0.1.0",
 ]
 ppvm = [
-    "bloqade-ppvm>=0.4.2",
+    "bloqade-ppvm>=0.5.0",
 ]
 jeff = [
     "jeff-format>=0.1.0,<0.2",
