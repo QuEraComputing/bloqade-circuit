@@ -45,6 +45,9 @@ class GeneralizedTableauSimulator(
 ):
     """Simulate squin kernels with `ppvm.GeneralizedTableau`.
 
+    `reset` returns lost and leaked qubits to |0>, following ppvm. The PyQrack
+    simulators leave lost qubits lost (bloqade-circuit#938).
+
     Args:
         n_qubits: Minimum tableau size. The tableau has at least as many qubits
             as address analysis counts, and its size is fixed: allocating more

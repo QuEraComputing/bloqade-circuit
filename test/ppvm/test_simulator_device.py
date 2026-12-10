@@ -514,3 +514,16 @@ def test_a_task_can_run_more_than_once():
     task = GeneralizedTableauSimulator(2).task(main)
     assert list(task.run()) == [ZERO, ONE]
     assert list(task.run()) == [ZERO, ONE]
+
+
+def test_reset_returns_lost_and_leaked_qubits_to_zero():
+    # ppvm's convention. PyQrack leaves lost qubits lost (bloqade-circuit#938).
+    @squin.kernel
+    def main():
+        q = squin.qalloc(2)
+        squin.qubit_loss(1.0, q[0])
+        squin.qubit_leakage(0.0, 1.0, q[1])
+        squin.broadcast.reset(q)
+        return squin.broadcast.measure(q)
+
+    assert _run_kernel(main, 2) == [ZERO, ZERO]
