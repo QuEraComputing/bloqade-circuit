@@ -29,13 +29,6 @@ qasm3 = [
 qasm2 = [
     "lark>=1.2.2",
 ]
-vis = [
-    "tqdm>=4.66.5",
-    "matplotlib>=3.9.2",
-    "pyqt5>=5.15.11;  sys_platform == 'darwin'",
-    "pyqt5>=5.15.11;  sys_platform == 'linux'",
-    "ffmpeg>=1.4",
-]
 qbraid = [
     "qbraid>=0.9.3",
 ]
@@ -75,7 +68,7 @@ packages = ["src/bloqade"]
 
 [dependency-groups]
 dev = [
-    "bloqade-circuit[qasm2, qasm3, cirq, cirq-parallelize, stim, tsim, qbraid, vis, jeff]",
+    "bloqade-circuit[qasm2, qasm3, cirq, cirq-parallelize, stim, tsim, qbraid, jeff]",
     "bloqade-circuit[pyqrack-opencl] ; sys_platform == 'darwin'",
     "black>=24.10.0",
     "coverage>=7.6.4",
