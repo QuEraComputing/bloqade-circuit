@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.13' and sys_platform == 'darwin'",
@@ -139,6 +139,9 @@ cirq-parallelize = [
 jeff = [
     { name = "jeff-format" },
 ]
+ppvm = [
+    { name = "bloqade-ppvm" },
+]
 pyqrack-cuda = [
     { name = "pyqrack-cuda" },
 ]
@@ -165,7 +168,7 @@ tsim = [
 [package.dev-dependencies]
 dev = [
     { name = "black" },
-    { name = "bloqade-circuit", extra = ["cirq", "cirq-parallelize", "jeff", "qasm2", "qasm3", "qbraid", "stim", "tsim"] },
+    { name = "bloqade-circuit", extra = ["cirq", "cirq-parallelize", "jeff", "ppvm", "qasm2", "qasm3", "qbraid", "stim", "tsim"] },
     { name = "bloqade-circuit", extra = ["pyqrack-opencl"], marker = "sys_platform == 'darwin'" },
     { name = "coverage" },
     { name = "ipykernel" },
@@ -184,6 +187,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bloqade-decoders", specifier = ">=0.8.0,<0.9.0" },
+    { name = "bloqade-ppvm", marker = "extra == 'ppvm'", specifier = ">=0.5.0" },
     { name = "bloqade-tsim", marker = "extra == 'tsim'", specifier = ">=0.1.0" },
     { name = "cirq-core", marker = "extra == 'cirq'", specifier = ">=1.4.1" },
     { name = "cirq-core", extras = ["contrib"], marker = "extra == 'cirq'", specifier = ">=1.4.1" },
@@ -205,13 +209,13 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.13.1" },
     { name = "stim", marker = "extra == 'stim'", specifier = ">=1.15.0" },
 ]
-provides-extras = ["qasm3", "qasm2", "qbraid", "cirq", "cirq-parallelize", "pyqrack-opencl", "pyqrack-cuda", "stim", "tsim", "jeff"]
+provides-extras = ["qasm3", "qasm2", "qbraid", "cirq", "cirq-parallelize", "pyqrack-opencl", "pyqrack-cuda", "stim", "tsim", "ppvm", "jeff"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "black", specifier = ">=24.10.0" },
     { name = "bloqade-circuit", extras = ["pyqrack-opencl"], marker = "sys_platform == 'darwin'" },
-    { name = "bloqade-circuit", extras = ["qasm2", "qasm3", "cirq", "cirq-parallelize", "stim", "tsim", "qbraid", "jeff"] },
+    { name = "bloqade-circuit", extras = ["qasm2", "qasm3", "cirq", "cirq-parallelize", "stim", "tsim", "ppvm", "qbraid", "jeff"] },
     { name = "coverage", specifier = ">=7.6.4" },
     { name = "ipykernel", specifier = ">=6.1.0" },
     { name = "ipython", specifier = ">=8.29.0" },
@@ -240,6 +244,23 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/36/4c/aff9666a85ac11e0089f64d5e2b14c5531c34161bad1caf84fb4824b9a53/bloqade_decoders-0.8.0.tar.gz", hash = "sha256:91c8056687c44b4ec8fa772c1419a37e8176727e9a851534409dccfcbb009153", size = 174290, upload-time = "2026-12-08T20:49:06.595Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/15/6b/ccbf9705ed47f4b4c59d14b2fe0e37fbe347a0f91d85dfb7c6537af022e7/bloqade_decoders-0.8.0-py3-none-any.whl", hash = "sha256:f25b4930903c0efcec8f035d1cf0d1490e04a77be24b57962d5e181d877e17da", size = 39783, upload-time = "2026-12-08T20:49:05.549Z" },
+]
+
+[[package]]
+name = "bloqade-ppvm"
+version = "0.5.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4f/9e/573d19ff4a80076ddf3017adf792d5ea1c303ba9e4ff069e6fd8add6cb2d/bloqade_ppvm-0.5.0.tar.gz", hash = "sha256:daabb6f2c70fc0622d5421e5beba336eaa85fe1c1d823f930d1de8efd5797f52", size = 595820, upload-time = "2026-12-10T19:03:40.471Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/60/03/9b94890df0949764d60e5cda15ab2dc5b5c49c546ef2eba4e4bbb33eeb74/bloqade_ppvm-0.5.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:07a0ef67592ef76cc01dab449051eac378ac8b4fb778745ad114fca1e00d9c47", size = 4758596, upload-time = "2026-12-10T19:03:29.97Z" },
+    { url = "https://files.pythonhosted.org/packages/cf/eb/62389a89b7fb076ececa82116b625316b2e776656259a14a1078dea4c70d/bloqade_ppvm-0.5.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:80987e267c7aa2177fe15547952c3648ef2cb2d40d292ff3430e5c08163f3796", size = 4673774, upload-time = "2026-12-10T19:03:31.696Z" },
+    { url = "https://files.pythonhosted.org/packages/23/07/d61f99ae3b70bbe3365ccfa78f1f0feaa5125c2079476cf2361323a42de6/bloqade_ppvm-0.5.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:fd23aa2cf866570a65acb1c7897798cda5e2035c17cc8b17062419f3286a5f8d", size = 18576587, upload-time = "2026-12-10T19:03:33.5Z" },
+    { url = "https://files.pythonhosted.org/packages/5d/53/21cbb45378ecdfecb1eff37287cf9ca56ae24e3a3e3753bef4f7847e42b3/bloqade_ppvm-0.5.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:4648a97338edd72c4ccd206cb10148e36e1838c3c5fb9e8f9089a828fafa6e73", size = 19647485, upload-time = "2026-12-10T19:03:36.174Z" },
+    { url = "https://files.pythonhosted.org/packages/37/55/4e517a143d614a5f6c37e00097d6dd34526bea0d9ddb27aa249190e80d17/bloqade_ppvm-0.5.0-cp311-abi3-win_amd64.whl", hash = "sha256:be3635b6d7fe44e31bb372f9e256d3ecf7f34ed4725ad92bc31999e3894e4f2e", size = 4911348, upload-time = "2026-12-10T19:03:38.408Z" },
 ]
 
 [[package]]
