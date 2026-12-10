@@ -187,7 +187,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bloqade-decoders", specifier = ">=0.8.0,<0.9.0" },
-    { name = "bloqade-ppvm", marker = "extra == 'ppvm'", specifier = ">=0.5.0" },
+    { name = "bloqade-ppvm", marker = "extra == 'ppvm'", specifier = ">=0.5.0,<0.6" },
     { name = "bloqade-tsim", marker = "extra == 'tsim'", specifier = ">=0.1.0" },
     { name = "cirq-core", marker = "extra == 'cirq'", specifier = ">=1.4.1" },
     { name = "cirq-core", extras = ["contrib"], marker = "extra == 'cirq'", specifier = ">=1.4.1" },
