@@ -115,7 +115,7 @@ wheels = [
 
 [[package]]
 name = "bloqade-circuit"
-version = "0.16.0.dev0"
+version = "0.17.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "bloqade-decoders" },
@@ -196,8 +196,8 @@ requires-dist = [
     { name = "openqasm3", extras = ["all"], marker = "extra == 'qasm3'", specifier = "~=1.0.1" },
     { name = "pandas", specifier = ">=2.2.3" },
     { name = "pydantic", specifier = ">=1.3.0" },
-    { name = "pyqrack", marker = "extra == 'pyqrack-opencl'", specifier = ">=2.0.0" },
-    { name = "pyqrack-cpu", specifier = ">=2.0.0" },
+    { name = "pyqrack", marker = "extra == 'pyqrack-opencl'", specifier = ">=2.0.0,<2.31.1" },
+    { name = "pyqrack-cpu", specifier = ">=2.0.0,<2.31.1" },
     { name = "pyqrack-cuda", marker = "extra == 'pyqrack-cuda'", specifier = ">=2.0.0" },
     { name = "qbraid", marker = "extra == 'qbraid'", specifier = ">=0.9.3" },
     { name = "qpsolvers", extras = ["clarabel"], marker = "extra == 'cirq-parallelize'", specifier = ">=4.7.0" },
