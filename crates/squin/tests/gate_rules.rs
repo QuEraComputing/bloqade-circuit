@@ -26,8 +26,7 @@ fn one_qubit(first: &str, second: &str) -> String {
         "         %a = alloc;
          %a2 = {first} %a;
          %a3 = {second} %a2;
-         %a4, %r = measure %a3;
-         free %a4;
+         %r = measure Z %a3;
          %n = constant 0 -> Int;
          yield %n;"
     )
@@ -54,7 +53,7 @@ fn every_one_qubit_inverse_pair_cancels() {
         assert_eq!(rewrites, 1, "{first} {second}\n{text}");
         assert!(!text.contains(&format!("= {first} ")), "{text}");
         // Nothing reads the measurement result, and the cleanup still keeps `measure`.
-        assert!(text.contains("measure %a;"), "{text}");
+        assert!(text.contains("measure Z %a;"), "{text}");
     }
 }
 

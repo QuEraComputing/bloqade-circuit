@@ -15,14 +15,6 @@ use super::Address;
 use crate::ir::types::Scalar;
 
 impl Address {
-    /// Return the integer that this fact names, if it names one.
-    pub(super) fn integer(&self) -> Option<i64> {
-        match self {
-            Address::Int(index) => Some(*index),
-            _ => None,
-        }
-    }
-
     /// Combine two integers with `op`, and give `Top` for any other pair.
     fn integers(self, rhs: Self, op: impl FnOnce(i64, i64) -> Option<i64>) -> Self {
         match (self, rhs) {
@@ -45,11 +37,14 @@ impl Address {
     }
 }
 
-/// Keep integer and truth constants, and forget float constants.
+/// Keep `Int`, `u64` and truth constants, and forget other constants.
 impl From<Scalar> for Address {
     fn from(scalar: Scalar) -> Self {
         match scalar {
             Scalar::Number(ArithValue::I64(value)) => Address::Int(value),
+            Scalar::Number(ArithValue::U64(value)) => {
+                i64::try_from(value).map_or(Address::Top, Address::Int)
+            }
             Scalar::Bool(value) => Address::Bool(value),
             Scalar::Number(_) => Address::Top,
         }

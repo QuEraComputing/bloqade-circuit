@@ -20,7 +20,6 @@ fn every_example_prints_the_same_text_after_a_json_round_trip() {
     let examples = [
         include_str!("../examples/rz_injection.kirin"),
         include_str!("../examples/bell.kirin"),
-        include_str!("kernels/grid_pair.kirin"),
         include_str!("kernels/address_loop.kirin"),
         include_str!("kernels/phase_folding.kirin"),
         include_str!("kernels/calls.kirin"),

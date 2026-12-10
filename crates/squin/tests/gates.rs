@@ -10,7 +10,7 @@ use squin::{SquinStage, verify};
 ///
 /// A qubit whose flag in `flips` is true gets an `x` gate. The other qubits
 /// get two `h` gates, which leave them in the zero state. `gates` reads the
-/// wires `%a0`, `%b0` and `%c0`, and it must end with the wires `%a8`, `%b8` and `%c8`.
+/// qubits `%a0`, `%b0` and `%c0`, and it must end with the qubits `%a8`, `%b8` and `%c8`.
 fn kernel(flips: [bool; 3], gates: &str) -> String {
     let mut body = String::from("%a = alloc; %b = alloc; %c = alloc;\n");
     for (flip, name) in flips.iter().zip(["a", "b", "c"]) {
@@ -21,8 +21,8 @@ fn kernel(flips: [bool; 3], gates: &str) -> String {
     }
     body.push_str(gates);
     body.push_str(
-        "\n%a9, %ma = measure %a8; %b9, %mb = measure %b8; %c9, %mc = measure %c8;
-         free %a9; free %b9; free %c9;
+        "\n%ma = measure Z %a8; %mb = measure Z %b8; %mc = measure Z %c8;
+
          %n = constant 0 -> Int; yield %n;",
     );
     body

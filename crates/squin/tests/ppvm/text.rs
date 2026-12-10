@@ -26,7 +26,7 @@ fn a_bell_kernel_emits_its_gates_on_two_qubits() {
     for expected in [
         "cpu::cpu.const u64, 0\n    circuit::circuit.h",
         "cpu::cpu.const u64, 0\n    cpu::cpu.const u64, 1\n    circuit::circuit.cnot",
-        "circuit::circuit.measure\n    cpu::cpu.store u32,",
+        "circuit::circuit.measure\n    cpu::cpu.const u32, 1\n    cpu::cpu.eq u32\n    cpu::cpu.store bool,",
         "cpu::cpu.ret 0",
     ] {
         assert!(text.contains(expected), "{expected}\n{text}");

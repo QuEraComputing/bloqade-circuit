@@ -7,7 +7,7 @@ use kirin::prelude::*;
 use crate::analysis::address::{Address, Addresses, QubitId};
 use crate::ir::{Squin, query};
 
-/// Name a wire or register whose qubits the address analysis does not know.
+/// Name a `Qubit` value or a register whose qubits the address analysis does not know.
 #[derive(Debug)]
 pub(super) struct UnknownQubit(pub(super) String);
 
@@ -57,7 +57,7 @@ impl<'a> Qubits<'a> {
         self.next
     }
 
-    /// Give an index to each qubit of the new wire or register `value`.
+    /// Give an index to each qubit of the new `Qubit` value or register `value`.
     ///
     /// The result holds each index with a flag that is true if a freed qubit
     /// had the index before.
@@ -117,14 +117,14 @@ impl<'a> Qubits<'a> {
         self.taken.truncate(start.taken);
     }
 
-    /// Return the index of each qubit of the wire or register `value` to the free list.
+    /// Return the index of each qubit of the `Qubit` value or register `value` to the free list.
     pub(super) fn free(&mut self, value: SSAValue) -> Result<(), UnknownQubit> {
         let indices = self.indices_of(value)?;
         self.freed.extend(indices);
         Ok(())
     }
 
-    /// Return the index of each qubit of the wire or register `value`.
+    /// Return the index of each qubit of the `Qubit` value or register `value`.
     pub(super) fn indices_of(&self, value: SSAValue) -> Result<Vec<u32>, UnknownQubit> {
         let qubits = self.qubits(value)?;
         let unknown = || UnknownQubit(query::name(self.program, value));
@@ -134,23 +134,23 @@ impl<'a> Qubits<'a> {
             .collect()
     }
 
-    /// Return the index of the qubit of the wire `wire`.
-    pub(super) fn index(&self, wire: SSAValue) -> Result<u32, UnknownQubit> {
-        let indices = self.indices_of(wire)?;
-        let unknown = || UnknownQubit(query::name(self.program, wire));
+    /// Return the index of the qubit that the `Qubit` value `qubit` names.
+    pub(super) fn index(&self, qubit: SSAValue) -> Result<u32, UnknownQubit> {
+        let indices = self.indices_of(qubit)?;
+        let unknown = || UnknownQubit(query::name(self.program, qubit));
         indices.first().copied().ok_or_else(unknown)
     }
 
-    /// Return the qubits of the wire or register `value`.
+    /// Return the qubits of the `Qubit` value or register `value`.
     fn qubits(&self, value: SSAValue) -> Result<Vec<QubitId>, UnknownQubit> {
         match self.addresses.of(value) {
-            Address::Wire(qubit) => Ok(vec![qubit]),
+            Address::Qubit(qubit) => Ok(vec![qubit]),
             Address::Register(qubits)
                 if value
                     .expect_info(self.program)
                     .ty()
-                    .as_tensor()
-                    .is_some_and(|tensor| tensor.shape.accepts_size(qubits.len() as u64)) =>
+                    .as_array()
+                    .is_some_and(|array| qubits.len() == array.len) =>
             {
                 Ok(qubits)
             }

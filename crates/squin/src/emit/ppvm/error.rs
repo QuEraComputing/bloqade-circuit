@@ -16,7 +16,7 @@ pub enum PpvmError {
     Invalid(Vec<Violation>),
     #[error(transparent)]
     Analysis(#[from] AddressError),
-    #[error("The wire {0} carries no known qubit.")]
+    #[error("The value {0} names no known qubit.")]
     UnknownQubit(String),
     #[error("The ppvm emitter has no lowering for {0}.")]
     Unsupported(String),

@@ -1,6 +1,6 @@
 //! Define the noise dialect: random errors that act on qubits like gates.
 //!
-//! A channel consumes the wire of each qubit and returns one wire for each
+//! A channel consumes one `Qubit` value for each qubit and returns one for each
 //! qubit, as a gate does. Each probability is an `f64` from 0 to 1. A run of
 //! the program draws the error at random. The struct attributes leave out
 //! `pure`, so the rewrite driver keeps each channel in place.
@@ -23,16 +23,16 @@ use crate::ir::types::SquinType;
 pub use loss::{CorrelatedLoss, QubitLeakage, QubitLoss};
 pub use pauli2::PauliChannel2;
 
-/// Apply `x`, `y` or `z`, each with probability `p / 3`, to the qubit of `wire`.
+/// Apply `x`, `y` or `z`, each with probability `p / 3`, to the qubit that `qubit` names.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$depolarize({p}) {wire}")]
+#[chumsky(format = "$depolarize({p}) {qubit}")]
 pub struct Depolarize {
     pub p: SSAValue,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Apply each of the 15 two-qubit Pauli errors, each with probability `p / 15`, to two qubits.
@@ -44,9 +44,9 @@ pub struct Depolarize2 {
     pub p: SSAValue,
     pub first: SSAValue,
     pub second: SSAValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub first_out: ResultValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub second_out: ResultValue,
 }
 
@@ -54,14 +54,14 @@ pub struct Depolarize2 {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$pauli_channel({px}, {py}, {pz}) {wire}")]
+#[chumsky(format = "$pauli_channel({px}, {py}, {pz}) {qubit}")]
 pub struct PauliChannel {
     pub px: SSAValue,
     pub py: SSAValue,
     pub pz: SSAValue,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Hold one statement of the noise dialect.
@@ -91,7 +91,7 @@ delegate!(NoiseOp {
 
 impl Threads for Depolarize {
     fn threads(&self) -> Pairs {
-        smallvec![(self.wire, self.wire_out)]
+        smallvec![(self.qubit, self.qubit_out)]
     }
 }
 
@@ -103,7 +103,7 @@ impl Threads for Depolarize2 {
 
 impl Threads for PauliChannel {
     fn threads(&self) -> Pairs {
-        smallvec![(self.wire, self.wire_out)]
+        smallvec![(self.qubit, self.qubit_out)]
     }
 }
 

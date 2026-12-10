@@ -1,45 +1,46 @@
-stage @kernel fn @main() -> Tensor[MeasurementResult; 3];
+stage @kernel fn @main() -> Array[Bool; 3];
 
 // Search three qubits for the marked item 101 with two Grover iterations.
 // Each iteration flips the phase of 101 with ccz, then reflects about the mean.
-specialize @kernel fn @main() -> Tensor[MeasurementResult; 3] digraph ^main() {
-  %size = constant 3 -> Int;
+specialize @kernel fn @main() -> Array[Bool; 3] digraph ^main() {
   %zero = constant 0 -> Int;
   %one = constant 1 -> Int;
   %two = constant 2 -> Int;
-  %r0 = alloc_register %size -> Tensor[Wire; 3];
-  %r1 = tensor.update %r0 [(%zero), (%one), (%two)] do digraph ^spread(%a: Wire, %b: Wire, %c: Wire) {
-    %a1 = h %a;
-    %b1 = h %b;
-    %c1 = h %c;
-    yield %a1, %b1, %c1;
-  } -> Tensor[Wire; 3];
-  %r2 = for %zero..%two step %one (%r1) do digraph ^iterate(%i: Int, %r: Tensor[Wire; 3]) {
-    %q0 = constant 0 -> Int;
-    %q1 = constant 1 -> Int;
-    %q2 = constant 2 -> Int;
-    %next = tensor.update %r [(%q0), (%q1), (%q2)] do digraph ^grover(%a: Wire, %b: Wire, %c: Wire) {
-      %b1 = x %b;
-      %a2, %b2, %c2 = ccz %a, %b1, %c;
-      %b3 = x %b2;
-      %a4 = h %a2;
-      %b4 = h %b3;
-      %c4 = h %c2;
-      %a5 = x %a4;
-      %b5 = x %b4;
-      %c5 = x %c4;
-      %a6, %b6, %c6 = ccz %a5, %b5, %c5;
-      %a7 = x %a6;
-      %b7 = x %b6;
-      %c7 = x %c6;
-      %a8 = h %a7;
-      %b8 = h %b7;
-      %c8 = h %c7;
-      yield %a8, %b8, %c8;
-    } -> Tensor[Wire; 3];
-    yield %next;
-  } -> Tensor[Wire; 3];
-  %r3, %bits = measure_register %r2 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
-  free_register %r3;
+  %a = alloc;
+  %b = alloc;
+  %c = alloc;
+  %a1 = h %a;
+  %b1 = h %b;
+  %c1 = h %c;
+  %r0 = pack %a1, %b1, %c1 -> Array[Qubit; 3];
+  %r1 = for %zero..%two step %one (%r0) do digraph ^iterate(%i: Int, %r: Array[Qubit; 3]) {
+    %q0 = constant 0 -> u64;
+    %q1 = constant 1 -> u64;
+    %q2 = constant 2 -> u64;
+    %s1, %x = array.take(%r, %q0):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+    %s2, %y = array.take(%s1, %q1):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+    %s3, %z = array.take(%s2, %q2):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+    %y1 = x %y;
+    %x2, %y2, %z2 = ccz %x, %y1, %z;
+    %y3 = x %y2;
+    %x4 = h %x2;
+    %y4 = h %y3;
+    %z4 = h %z2;
+    %x5 = x %x4;
+    %y5 = x %y4;
+    %z5 = x %z4;
+    %x6, %y6, %z6 = ccz %x5, %y5, %z5;
+    %x7 = x %x6;
+    %y7 = x %y6;
+    %z7 = x %z6;
+    %x8 = h %x7;
+    %y8 = h %y7;
+    %z8 = h %z7;
+    %s4 = array.set(%s3, %q0, %x8):Array[Qubit; 3] -> Array[Qubit; 3];
+    %s5 = array.set(%s4, %q1, %y8):Array[Qubit; 3] -> Array[Qubit; 3];
+    %s6 = array.set(%s5, %q2, %z8):Array[Qubit; 3] -> Array[Qubit; 3];
+    yield %s6;
+  } -> Array[Qubit; 3];
+  %bits = measure_register Z %r1 -> Array[Bool; 3];
   yield %bits;
 }

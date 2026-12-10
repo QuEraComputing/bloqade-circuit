@@ -64,7 +64,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for PhasedXZ {
         emitter.rotation("rz", qubit, &[(a, -1.0)])?;
         emitter.rotation("rx", qubit, &[(x, 1.0)])?;
         emitter.rotation("rz", qubit, &[(a, 1.0), (z, 1.0)])?;
-        emitter.continue_wires(self)
+        emitter.continue_qubits(self)
     }
 }
 
@@ -76,7 +76,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Swap {
         emitter.qubit_instruction("cnot", &qubits);
         emitter.qubit_instruction("cnot", &reversed);
         emitter.qubit_instruction("cnot", &qubits);
-        emitter.continue_wires(self)
+        emitter.continue_qubits(self)
     }
 }
 
@@ -106,7 +106,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Ccz {
         for (name, qubits) in steps {
             emitter.qubit_instruction(name, qubits);
         }
-        emitter.continue_wires(self)
+        emitter.continue_qubits(self)
     }
 }
 
@@ -125,7 +125,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Controlled {
                 emitter.qubit_instruction("s_adj", target);
                 emitter.qubit_instruction("cnot", &qubits);
                 emitter.qubit_instruction("s", target);
-                emitter.continue_wires(self)
+                emitter.continue_qubits(self)
             }
         }
     }

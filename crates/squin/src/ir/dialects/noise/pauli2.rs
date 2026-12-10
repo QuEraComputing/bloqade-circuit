@@ -23,9 +23,9 @@ pub struct PauliChannel2 {
     pub probabilities: Vec<SSAValue>,
     pub first: SSAValue,
     pub second: SSAValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub first_out: ResultValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub second_out: ResultValue,
 }
 

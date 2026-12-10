@@ -5,15 +5,13 @@
 //! slots. The derived `Interpretable` of `Squin` and of the squin wrapper
 //! enums dispatches each statement to its rule.
 
+mod array;
 mod classical;
 mod control;
 mod gate;
-mod measurement;
 mod noise;
 mod qubit;
 mod register;
-mod tensor;
-mod update;
 
 use super::PpvmError;
 

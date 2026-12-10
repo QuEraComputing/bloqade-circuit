@@ -13,7 +13,7 @@ use crate::ir::types::SquinType;
 ///
 /// The ports of the graph receive the arguments of a call, in order, so the
 /// graph has no captures. The graph yields one value for each element of the
-/// return type, so a tuple such as `(Wire, MeasurementResult)` gives two yields.
+/// return type, so a tuple such as `(Qubit, Bool)` gives two yields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]

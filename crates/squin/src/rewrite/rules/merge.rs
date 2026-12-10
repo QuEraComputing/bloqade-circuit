@@ -35,13 +35,13 @@ fn is_used(stage: &StageInfo<Squin>, value: SSAValue) -> bool {
     !value.expect_info(stage).uses().is_empty()
 }
 
-/// Add the sum of the angles `first` and `second` and a new rotation of `wire` next to `root`.
+/// Add the sum of the angles `first` and `second` and a new rotation of `qubit` next to `root`.
 ///
-/// `make` builds the rotation from its angle, its input wire and its output.
-/// The result is the output wire of the new rotation.
+/// `make` builds the rotation from its angle, its input qubit and its output.
+/// The result is the output qubit of the new rotation.
 fn merged(
     rewriter: &mut Rewriter<'_, Squin>,
-    [first, second, wire, root]: [SSAValue; 4],
+    [first, second, qubit, root]: [SSAValue; 4],
     make: fn(SSAValue, SSAValue, ResultValue) -> Gate,
 ) -> Result<SSAValue, RewriteError> {
     let SSAKind::Result(anchor, _) = *root.expect_info(rewriter.stage()).kind() else {
@@ -54,11 +54,11 @@ fn merged(
         result: sum,
     };
     insert_near(rewriter, anchor, Squin::Arith(add))?;
-    let output = rewriter.new_result(SquinType::Wire);
+    let output = rewriter.new_result(SquinType::Qubit);
     insert_near(
         rewriter,
         anchor,
-        Squin::Gate(make(sum.into(), wire, output)),
+        Squin::Gate(make(sum.into(), qubit, output)),
     )?;
     Ok(output.into())
 }
@@ -75,14 +75,14 @@ macro_rules! rotation_rules {
                 rewriter: &mut Rewriter<'_, Squin>,
                 first: SSAValue,
                 second: SSAValue,
-                wire: SSAValue,
+                qubit: SSAValue,
                 root: SSAValue,
             ) -> Result<SSAValue, RewriteError> {
-                let make = |angle, wire, wire_out| {
+                let make = |angle, qubit, qubit_out| {
                     let name = RotationName::$axis;
-                    Gate::Rotation(Rotation { name, angle, wire, wire_out })
+                    Gate::Rotation(Rotation { name, angle, qubit, qubit_out })
                 };
-                merged(rewriter, [first, second, wire, root], make)
+                merged(rewriter, [first, second, qubit, root], make)
             }
 
             #[rewrite_rule(language = Squin)]

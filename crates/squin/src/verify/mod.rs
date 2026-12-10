@@ -5,10 +5,12 @@
 //! asks each statement for its types through the trait `Typed`, which this
 //! module owns.
 //!
-//! The verifier checks linear values only by counting their uses in each
-//! graph. It does not follow a qubit through a loop or a register.
+//! The verifier checks linear values by counting their uses in each graph.
+//! It also follows the holes that `array.take` leaves in a register within
+//! one graph. It does not follow a qubit through a loop.
 
 mod calls;
+mod holes;
 mod linearity;
 mod program;
 mod scope;
@@ -58,6 +60,7 @@ pub fn verify(stage: &StageInfo<Squin>) -> Result<(), Vec<Violation>> {
                 program.definition(node).check(&mut typing);
             }
             linearity::check(program, graph, &mut report);
+            holes::check(program, graph, &mut report);
         }
     }
     report.finish()

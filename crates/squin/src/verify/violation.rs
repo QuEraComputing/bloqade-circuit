@@ -14,12 +14,14 @@ pub enum Rule {
     Scope,
     /// A statement has an operand or a result of the wrong type.
     Type,
-    /// A wire or a register has a number of uses other than one.
+    /// A qubit or a register has a number of uses other than one.
     SingleUse,
     /// A capture holds a linear value, or a kernel graph has a capture.
     Capture,
     /// A named call requires one live kernel specialization. A kernel cannot call itself.
     Call,
+    /// An `array.take` reads a hole, an `array.set` fills a full element, or a statement reads a register with a hole.
+    Hole,
 }
 
 /// Hold an SSA value with its name in the program text, such as `%r1`.
@@ -98,6 +100,8 @@ pub enum Violation {
     Recursion { function: String },
     #[error("The kernel graph has the capture {value}. A kernel receives its arguments as ports.")]
     KernelCapture { value: Named },
+    #[error("At {at}, {problem}.")]
+    Hole { at: String, problem: String },
 }
 
 impl Violation {
@@ -113,6 +117,7 @@ impl Violation {
             Violation::UnknownCallee { .. }
             | Violation::AmbiguousCallee(_)
             | Violation::Recursion { .. } => Rule::Call,
+            Violation::Hole { .. } => Rule::Hole,
         }
     }
 }

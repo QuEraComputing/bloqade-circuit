@@ -5,40 +5,36 @@ use squin::analysis::address::{self, Address};
 use squin::{Program, SquinStage};
 
 const BELL: &str = "
-stage @kernel fn @main() -> MeasurementResult;
+stage @kernel fn @main() -> Bool;
 
-specialize @kernel fn @main() -> MeasurementResult digraph ^main() {
+specialize @kernel fn @main() -> Bool digraph ^main() {
   %a0 = alloc;
   %b0 = alloc;
   %a2 = h %a0;
   %a1, %b2 = cx %a2, %b0;
-  %b1, %m = measure %b2;
+  %m = measure Z %b2;
   free %a1;
-  free %b1;
   yield %m;
 }
 ";
 
 /// Prepare a data qubit with an ancilla and correct it when the ancilla measures one.
 const CORRECTION: &str = "
-stage @kernel fn @main() -> MeasurementResult;
+stage @kernel fn @main() -> Bool;
 
-specialize @kernel fn @main() -> MeasurementResult digraph ^main() {
+specialize @kernel fn @main() -> Bool digraph ^main() {
   %data0 = alloc;
   %anc0 = alloc;
   %a1 = h %anc0;
   %data1, %a2 = cx %data0, %a1;
-  %anc1, %m = measure %a2;
-  free %anc1;
-  %flip = is_one %m;
-  %data2 = if %flip (%data1) then digraph ^correct(%t: Wire) {
+  %m = measure Z %a2;
+  %data2 = if %m (%data1) then digraph ^correct(%t: Qubit) {
     %fixed = x %t;
     yield %fixed;
-  } else digraph ^keep(%e: Wire) {
+  } else digraph ^keep(%e: Qubit) {
     yield %e;
-  } -> Wire;
-  %data3, %out = measure %data2;
-  free %data3;
+  } -> Qubit;
+  %out = measure Z %data2;
   yield %out;
 }
 ";
@@ -76,16 +72,15 @@ fn a_kernel_graph_with_gates_prints_and_parses_again() {
 }
 
 #[test]
-fn gates_keep_the_qubit_of_each_wire() {
+fn gates_keep_the_qubit_of_each_qubit() {
     let pipeline = parse(BELL);
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
     let fact = |name| addresses.of(value(&pipeline, name));
-    assert!(matches!(fact("%a0"), Address::Wire(_)));
+    assert!(matches!(fact("%a0"), Address::Qubit(_)));
     assert_eq!(fact("%a2"), fact("%a0"));
     assert_eq!(fact("%a1"), fact("%a0"));
     assert_eq!(fact("%b2"), fact("%b0"));
-    assert_eq!(fact("%b1"), fact("%b0"));
-    assert_ne!(fact("%a1"), fact("%b1"));
+    assert_ne!(fact("%a1"), fact("%b2"));
     assert_eq!(fact("%m"), Address::Top);
 }
 
@@ -99,9 +94,9 @@ fn a_correction_verifies_and_keeps_the_data_qubit() {
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
     let fact = |name| addresses.of(value(&pipeline, name));
-    for name in ["%data1", "%t", "%fixed", "%e", "%data2", "%data3"] {
+    for name in ["%data1", "%t", "%fixed", "%e", "%data2"] {
         assert_eq!(fact(name), fact("%data0"), "{name}");
     }
-    assert_ne!(fact("%anc1"), fact("%data0"));
+    assert_ne!(fact("%a2"), fact("%data0"));
     assert_eq!(fact("%m"), Address::Top);
 }

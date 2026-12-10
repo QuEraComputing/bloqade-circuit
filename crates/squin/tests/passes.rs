@@ -25,10 +25,10 @@ fn cancel(parameters: &str, body: &str) -> (usize, String) {
     (rewrites, pipeline.sprint())
 }
 
-/// Wrap `gates` in a kernel that owns the wires `%a0` and `%b0`.
+/// Wrap `gates` in a kernel that owns the qubits `%a0` and `%b0`.
 ///
-/// `gates` must leave the wires `%a` and `%b`.
-fn on_two_wires(gates: &str) -> String {
+/// `gates` must leave the qubits `%a` and `%b`.
+fn on_two_qubits(gates: &str) -> String {
     format!(
         "%a0 = alloc;
          %b0 = alloc;
@@ -42,7 +42,7 @@ fn on_two_wires(gates: &str) -> String {
 
 #[test]
 fn two_hadamards_in_a_row_cancel() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1 = h %a0;
           %a = h %a1;
           %b = x %b0;",
@@ -56,7 +56,7 @@ fn two_hadamards_in_a_row_cancel() {
 
 #[test]
 fn four_hadamards_in_a_row_cancel() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1 = h %a0;
           %a2 = h %a1;
           %a3 = h %a2;
@@ -70,7 +70,7 @@ fn four_hadamards_in_a_row_cancel() {
 
 #[test]
 fn a_pair_that_appears_after_a_rewrite_cancels() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1 = x %a0;
           %a2 = h %a1;
           %a3 = h %a2;
@@ -85,7 +85,7 @@ fn a_pair_that_appears_after_a_rewrite_cancels() {
 
 #[test]
 fn a_gate_and_its_inverse_cancel() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1 = s %a0;
           %a = s_dag %a1;
           %b1 = sqrt_x_dag %b0;
@@ -101,7 +101,7 @@ fn a_gate_and_its_inverse_cancel() {
 
 #[test]
 fn two_controlled_gates_on_the_same_qubits_cancel() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1, %b1 = cx %a0, %b0;
           %a, %b = cx %a1, %b1;",
     );
@@ -112,7 +112,7 @@ fn two_controlled_gates_on_the_same_qubits_cancel() {
 
 #[test]
 fn two_controlled_gates_with_exchanged_qubits_stay() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1, %b1 = cx %a0, %b0;
           %b, %a = cx %b1, %a1;",
     );
@@ -121,7 +121,7 @@ fn two_controlled_gates_with_exchanged_qubits_stay() {
 
 #[test]
 fn gates_that_do_not_multiply_to_the_identity_stay() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1 = s %a0;
           %a = s %a1;
           %b1 = h %b0;
@@ -132,14 +132,14 @@ fn gates_that_do_not_multiply_to_the_identity_stay() {
 
 #[test]
 fn a_gate_before_an_if_stays_when_one_arm_repeats_it() {
-    let body = on_two_wires(
+    let body = on_two_qubits(
         "%a1 = h %a0;
-         %a = if %c (%a1) then digraph ^then(%t: Wire) {
+         %a = if %c (%a1) then digraph ^then(%t: Qubit) {
            %again = h %t;
            yield %again;
-         } else digraph ^else(%e: Wire) {
+         } else digraph ^else(%e: Qubit) {
            yield %e;
-         } -> Wire;
+         } -> Qubit;
          %b = x %b0;",
     );
     assert_eq!(cancel("%c: Bool", &body).0, 0);

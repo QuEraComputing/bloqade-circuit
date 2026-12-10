@@ -36,11 +36,11 @@ pub(super) fn apply(
         .map(|node| (node, node.results(stage).map(|r| (*r).into()).collect()))
         .collect();
     let mut channels = 0;
-    for (gate, wires) in gates {
-        match wires[..] {
+    for (gate, qubits) in gates {
+        match qubits[..] {
             [first, second] if model.two_qubit > 0.0 => {
                 let p = constant(rewriter, gate, model.two_qubit)?;
-                let (first_out, second_out) = (wire(rewriter), wire(rewriter));
+                let (first_out, second_out) = (qubit(rewriter), qubit(rewriter));
                 let channel = Depolarize2 {
                     p,
                     first,
@@ -57,16 +57,16 @@ pub(super) fn apply(
             [_, _] => {}
             _ if model.one_qubit > 0.0 => {
                 let p = constant(rewriter, gate, model.one_qubit)?;
-                for wire_in in wires {
-                    let wire_out = wire(rewriter);
+                for qubit_in in qubits {
+                    let qubit_out = qubit(rewriter);
                     let channel = Depolarize {
                         p,
-                        wire: wire_in,
-                        wire_out,
+                        qubit: qubit_in,
+                        qubit_out,
                     };
                     let node =
                         insert_near(rewriter, gate, Squin::Noise(NoiseOp::Depolarize(channel)))?;
-                    rewriter.replace_all_uses_except_stmt(wire_in, wire_out, node)?;
+                    rewriter.replace_all_uses_except_stmt(qubit_in, qubit_out, node)?;
                     channels += 1;
                 }
             }
@@ -92,7 +92,7 @@ fn constant(
     Ok(result.into())
 }
 
-/// Return a new result of type `Wire`.
-fn wire(rewriter: &mut Rewriter<'_, Squin>) -> ResultValue {
-    rewriter.new_result(SquinType::Wire)
+/// Return a new result of type `Qubit`.
+fn qubit(rewriter: &mut Rewriter<'_, Squin>) -> ResultValue {
+    rewriter.new_result(SquinType::Qubit)
 }

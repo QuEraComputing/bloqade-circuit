@@ -23,18 +23,18 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for FreeRegister {
     }
 }
 
-/// Measure each qubit of the register and store each outcome in its own slot.
+/// Measure each qubit of the register, store each outcome in its own slot, and free the qubits.
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for MeasureRegister {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         let qubits = emitter.qubits.indices_of(self.register)?;
         let mut slots = Vec::with_capacity(qubits.len());
         for qubit in qubits {
-            let slot = emitter.fresh_slot(Kind::U32);
-            emitter.measure(Operand::Fixed(qubit), slot);
+            let slot = emitter.fresh_slot(Kind::Bool);
+            emitter.measure(self.basis, Operand::Fixed(qubit), slot);
             slots.push(slot);
         }
         emitter.set(self.results.into(), slots)?;
-        Ok(())
+        Ok(emitter.qubits.free(self.register)?)
     }
 }
 
@@ -42,7 +42,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for MeasureRegister {
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for LengthOf {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         let length = emitter.qubits.indices_of(self.register)?.len();
-        emitter.line(format!("cpu::cpu.const i64, {length}"));
+        emitter.line(format!("cpu::cpu.const u64, {length}"));
         emitter.result(self.length.into())
     }
 }

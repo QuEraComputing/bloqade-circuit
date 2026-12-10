@@ -1,8 +1,8 @@
 //! Define the tuple type, which names the results of a kernel with more than one result.
 //!
 //! No value of a squin program has a tuple type. A signature such as
-//! `fn @prep(Wire) -> (Wire, MeasurementResult)` says that the kernel graph
-//! yields two values, and a call of `@prep` has two results. Each wire stays
+//! `fn @prep(Qubit) -> (Qubit, Bool)` says that the kernel graph
+//! yields two values, and a call of `@prep` has two results. Each qubit stays
 //! its own linear value, so the verifier counts its uses as before.
 
 use std::collections::HashSet;
@@ -13,7 +13,7 @@ use kirin::prelude::Lattice;
 
 use super::SquinType;
 
-/// Hold the element types of a tuple in order, such as `(Wire, MeasurementResult)`.
+/// Hold the element types of a tuple in order, such as `(Qubit, Bool)`.
 ///
 /// `SquinType` is `Copy`, so a tuple holds a shared slice. `Tuple::new`
 /// keeps one slice for each list of element types, and the slice lives until

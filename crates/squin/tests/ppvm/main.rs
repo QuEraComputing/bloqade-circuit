@@ -15,10 +15,8 @@ const BELL: &str = "
     %b0 = alloc;
     %a2 = h %a0;
     %a3, %b2 = cx %a2, %b0;
-    %a4, %ra = measure %a3;
-    %b3, %rb = measure %b2;
-    free %a4;
-    free %b3;
+    %ra = measure Z %a3;
+    %rb = measure Z %b2;
     %n = constant 0 -> Int;
     yield %n;";
 
@@ -27,31 +25,26 @@ const CORRECTION: &str = "
     %a0 = alloc;
     %b0 = alloc;
     %a2 = x %a0;
-    %a3, %m = measure %a2;
-    %one = is_one %m;
-    %b1 = if %one (%b0) then digraph ^fix(%t: Wire) {
+    %m = measure Z %a2;
+    %b1 = if %m (%b0) then digraph ^fix(%t: Qubit) {
       %t1 = x %t;
       yield %t1;
-    } else digraph ^keep(%e: Wire) {
+    } else digraph ^keep(%e: Qubit) {
       yield %e;
-    } -> Wire;
-    %b2, %mb = measure %b1;
-    free %a3;
-    free %b2;
+    } -> Qubit;
+    %mb = measure Z %b1;
     %n = constant 0 -> Int;
     yield %n;";
 
 /// Measure `h` on a fresh ancilla until it reads one.
 const UNTIL_ONE: &str = "
     %d0 = alloc;
-    %d1 = while (%d0) do digraph ^attempt(%d: Wire) {
+    %d1 = while (%d0) do digraph ^attempt(%d: Qubit) {
       %anc = alloc;
       %p1 = h %anc;
-      %p2, %ok = measure %p1;
-      free %p2;
-      %done = is_one %ok;
-      yield %done, %d;
-    } -> Wire;
+      %ok = measure Z %p1;
+      yield %ok, %d;
+    } -> Qubit;
     free %d1;
     %n = constant 0 -> Int;
     yield %n;";
@@ -62,12 +55,11 @@ const THREE_FLIPS: &str = "
     %one = constant 1 -> Int;
     %three = constant 3 -> Int;
     %q0 = alloc;
-    %q1 = for %zero..%three step %one (%q0) do digraph ^body(%i: Int, %q: Wire) {
+    %q1 = for %zero..%three step %one (%q0) do digraph ^body(%i: Int, %q: Qubit) {
       %q2 = x %q;
       yield %q2;
-    } -> Wire;
-    %q3, %m = measure %q1;
-    free %q3;
+    } -> Qubit;
+    %m = measure Z %q1;
     %n = constant 0 -> Int;
     yield %n;";
 

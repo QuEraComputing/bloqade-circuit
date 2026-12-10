@@ -5,13 +5,12 @@ use super::*;
 #[test]
 fn a_loop_that_updates_each_element_passes() {
     let body = with_register(
-        "%r3 = for %i..%n step %j (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 2]) {
-           %r2 = tensor.update %r [(%k)] do digraph ^cell(%a0: Wire) {
-             %a1 = h %a0;
-             yield %a1;
-           } -> Tensor[Wire; 2];
+        "%r3 = for %i..%len step %j (%r0) do digraph ^body(%k: u64, %r: Array[Qubit; 2]) {
+           %r2_hole, %a0 = array.take(%r, %k):Array[Qubit; 2] -> Array[Qubit; 2], Qubit;
+           %a1 = h %a0;
+           %r2 = array.set(%r2_hole, %k, %a1):Array[Qubit; 2] -> Array[Qubit; 2];
            yield %r2;
-         } -> Tensor[Wire; 2];
+         } -> Array[Qubit; 2];
          free_register %r3;",
     );
     assert_eq!(violations("", &body), []);
@@ -24,11 +23,11 @@ fn a_for_with_an_edge_port_that_no_result_carries_fails() {
                 %one = constant 1 -> Int;
                 %a0 = alloc;
                 %b0 = alloc;
-                %a3 = for %zero..%n step %one (%a0, %b0) do digraph ^body(%k: Int, %a: Wire, %b: Wire) {
+                %a3 = for %zero..%n step %one (%a0, %b0) do digraph ^body(%k: Int, %a: Qubit, %b: Qubit) {
                   %a1 = h %a;
                   free %b;
                   yield %a1;
-                } -> Wire;
+                } -> Qubit;
                 free %a3;
                 yield %n;";
     let found = violations("", body);
@@ -50,12 +49,11 @@ fn a_for_with_an_edge_port_that_no_result_carries_fails() {
 fn a_while_with_an_edge_port_that_no_result_carries_fails() {
     let body = "                %a0 = alloc;
                 %b0 = alloc;
-                %a3 = while (%a0, %b0) do digraph ^again(%a: Wire, %b: Wire) {
-                  %b1, %m = measure %b;
-                  free %b1;
-                  %stop = is_zero %m;
+                %a3 = while (%a0, %b0) do digraph ^again(%a: Qubit, %b: Qubit) {
+                  %m = measure Z %b;
+                  %stop = not %m -> Bool;
                   yield %stop, %a;
-                } -> Wire;
+                } -> Qubit;
                 free %a3;
                 %n = constant 0 -> Int;
                 yield %n;";

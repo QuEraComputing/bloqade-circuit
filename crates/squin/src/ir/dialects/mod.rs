@@ -5,12 +5,12 @@
 //! each control flow statement holds one or two. The type rules live in
 //! `verify::typing`, and the forward rules live in `analysis::semantics`.
 
+pub mod array;
 pub mod control;
 mod from_kirin;
 pub mod gate;
 pub mod kernel;
-pub mod measurement;
 pub mod noise;
 pub mod qubit;
 pub mod register;
-pub mod tensor;
+pub mod vector;

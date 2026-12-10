@@ -11,9 +11,12 @@ use kirin_function::Call;
 use super::{TypeCheck, Typed};
 use crate::ir::types::{Scalar, SquinType};
 
+/// Check that the value fits the declared type, such as `0` for a `u64`.
 impl Typed for Constant<Scalar, SquinType> {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.exact(self.result, self.value.type_of());
+        if self.value.typed(typing.ty(self.result.into())).is_none() {
+            typing.exact(self.result, self.value.type_of());
+        }
     }
 }
 
@@ -41,8 +44,7 @@ impl Typed for Arith<SquinType> {
 /// Check that a bitwise statement reads and gives values of one type.
 ///
 /// `and`, `or`, `xor` and `not` work on a `Bool` or an `Int`, so they combine
-/// the answers of `is_zero`, `is_one` and `is_lost`. `shl` and `shr` work on
-/// an `Int` only.
+/// measurement outcomes. `shl` and `shr` work on an `Int` only.
 impl Typed for Bitwise<SquinType> {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         let integer = SquinType::Number(ArithType::I64);

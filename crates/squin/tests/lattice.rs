@@ -3,18 +3,17 @@
 use kirin::parsers::parse_ast;
 use kirin::prelude::*;
 use kirin_arith::ArithType;
-use squin::ir::types::Element;
-use squin::{Length, Scalar, SquinType};
+use squin::ir::types::PrimitiveType;
+use squin::{Scalar, SquinType};
 
-/// Return one value of each type shape, with known and unknown lengths.
+/// Return one value of each type shape, with two array lengths.
 fn samples() -> Vec<SquinType> {
-    let lengths = [Length::Known(2), Length::Known(3), Length::Any];
+    let lengths = [2, 3];
     let mut types = vec![
         SquinType::Any,
         SquinType::Bottom,
         SquinType::Bool,
-        SquinType::MeasurementResult,
-        SquinType::Wire,
+        SquinType::Qubit,
     ];
     types.extend(
         [
@@ -35,11 +34,10 @@ fn samples() -> Vec<SquinType> {
     );
     for len in lengths {
         for element in [
-            Element::MeasurementResult,
-            Element::Bool,
-            Element::Number(ArithType::I64),
+            PrimitiveType::Bool,
+            PrimitiveType::Number(ArithType::I64),
         ] {
-            types.push(SquinType::tensor(element, len));
+            types.push(SquinType::array(element, len));
         }
         types.push(SquinType::register(len));
     }
@@ -83,8 +81,8 @@ fn each_type_prints_to_text_that_parses_to_the_same_type() {
 #[test]
 fn a_register_type_prints_its_element_and_shape() {
     assert_eq!(
-        SquinType::register(Length::Any).to_string(),
-        "Tensor[Wire; ?]"
+        SquinType::register(3).to_string(),
+        "Array[Qubit; 3]"
     );
 }
 

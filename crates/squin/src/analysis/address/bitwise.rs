@@ -1,8 +1,7 @@
 //! Give the address lattice the traits that Kirin's bitwise rules need.
 //!
-//! Truth values and integers stay known, so a program that combines the
-//! answers of `is_zero`, `is_one` and `is_lost` keeps a known fact where the
-//! answers are known. Every other fact becomes `Top`.
+//! Truth values and integers stay known, so a program that combines known
+//! truth values keeps a known fact. Every other fact becomes `Top`.
 
 use std::ops::{BitAnd, BitOr, BitXor, Not};
 

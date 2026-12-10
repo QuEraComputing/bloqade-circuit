@@ -25,7 +25,7 @@ impl DotEmitter<'_> {
     /// Draw the statement as a node with the label `name` and an edge from each operand.
     ///
     /// The simple view adds the text of each value in `params` in brackets,
-    /// as in `rz(0.25)`, and the text of each wire that has one, as in `h r[i]`.
+    /// as in `rz(0.25)`, and the text of each qubit that has one, as in `h r[i]`.
     pub(super) fn node(&mut self, name: &str, params: &[SSAValue]) {
         let operands = self.operands();
         let mut label = name.to_string();
@@ -34,10 +34,10 @@ impl DotEmitter<'_> {
                 let texts: Vec<String> = params.iter().map(|value| self.text(*value)).collect();
                 label = format!("{label}({})", texts.join(", "));
             }
-            let wires = operands
+            let qubits = operands
                 .iter()
-                .filter(|value| self.ty(**value) == SquinType::Wire);
-            let named: Vec<String> = wires
+                .filter(|value| self.ty(**value) == SquinType::Qubit);
+            let named: Vec<String> = qubits
                 .map(|value| self.text(*value))
                 .filter(|text| !text.is_empty())
                 .collect();
@@ -118,8 +118,8 @@ impl DotEmitter<'_> {
 
     /// Return the text of each result: the text of the operand of the same kind at the same position, or the short name.
     ///
-    /// A gate continues its wires in order, and a measurement continues its
-    /// wire, so each linear result takes the text of the linear operand that
+    /// A gate continues its qubits in order, and a measurement continues its
+    /// qubit, so each linear result takes the text of the linear operand that
     /// it continues.
     fn inherited(&self, operands: &[SSAValue]) -> Vec<String> {
         let mut used = vec![false; operands.len()];
@@ -135,7 +135,7 @@ impl DotEmitter<'_> {
                     self.text(operands[at])
                 }
                 // A new qubit has no name in the picture, so a gate on it shows only the gate.
-                None if kind == Kind::Wire => String::new(),
+                None if kind == Kind::Qubit => String::new(),
                 None => short(&query::name(self.program, result)),
             });
         }

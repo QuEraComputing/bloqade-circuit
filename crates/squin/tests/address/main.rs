@@ -1,4 +1,4 @@
-//! Check the qubit that the address analysis finds for each wire.
+//! Check the qubit that the address analysis finds for each qubit.
 
 use kirin::prelude::*;
 use squin::Program;

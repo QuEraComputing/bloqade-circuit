@@ -44,9 +44,10 @@ fn text_violations(text: &str) -> Vec<Violation> {
 fn with_register(body: &str) -> String {
     format!(
         "%n = constant 2 -> Int;
-         %i = constant 0 -> Int;
-         %j = constant 1 -> Int;
-         %r0 = alloc_register %n -> Tensor[Wire; 2];
+         %len = constant 2 -> u64;
+         %i = constant 0 -> u64;
+         %j = constant 1 -> u64;
+         %r0 = alloc_register(2) -> Array[Qubit; 2];
          {body}
          yield %n;"
     )

@@ -7,6 +7,7 @@ use super::PpvmError;
 use super::locals::Local;
 use super::operand::Operand;
 use crate::ir::traits::Threads;
+use crate::ir::types::Basis;
 
 impl PpvmEmitter<'_> {
     /// Write the circuit instruction `name` for `gate`.
@@ -30,7 +31,7 @@ impl PpvmEmitter<'_> {
             self.line("cpu::cpu.mul f64".to_string());
         }
         self.line(format!("circuit::circuit.{name}"));
-        self.continue_wires(gate)
+        self.continue_qubits(gate)
     }
 
     /// Push each qubit operand of `channel`, then each probability, and run the noise instruction `name`.
@@ -47,7 +48,7 @@ impl PpvmEmitter<'_> {
             self.load(*probability)?;
         }
         self.line(format!("circuit::circuit.{name}"));
-        self.continue_wires(channel)
+        self.continue_qubits(channel)
     }
 
     /// Write ppvm's `correlatedloss` on the two qubits of `channel` with the probabilities `p`, 0 and `p`.
@@ -63,7 +64,7 @@ impl PpvmEmitter<'_> {
         self.line("cpu::cpu.const f64, 0.0".to_string());
         self.load(p)?;
         self.line("circuit::circuit.correlatedloss".to_string());
-        self.continue_wires(channel)
+        self.continue_qubits(channel)
     }
 
     /// Run the rotation `name` on `qubit` by the sum of each value times its factor, in turns.
@@ -111,9 +112,18 @@ impl PpvmEmitter<'_> {
         Ok(())
     }
 
-    /// Measure the qubit `qubit` and store the outcome in `slot`.
-    pub(super) fn measure(&mut self, qubit: Operand, slot: Local) {
+    /// Measure the qubit `qubit` and store in the `bool` slot `slot` whether the outcome is one.
+    ///
+    /// ppvm records the outcome as a `u32`: 0 for zero, 1 for one and 2 for a
+    /// lost atom. So a lost atom gives `false`, and only the record shows the loss.
+    pub(super) fn measure(&mut self, basis: Basis, qubit: Operand, slot: Local) {
+        // An X measurement rotates the X basis onto the Z basis first.
+        if basis == Basis::X {
+            self.qubit_instruction("h", &[qubit]);
+        }
         self.qubit_instruction("measure", &[qubit]);
+        self.line("cpu::cpu.const u32, 1".to_string());
+        self.line("cpu::cpu.eq u32".to_string());
         self.store_into(&[slot]);
     }
 }

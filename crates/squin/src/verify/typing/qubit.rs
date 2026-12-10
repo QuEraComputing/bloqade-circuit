@@ -13,27 +13,26 @@ delegate!(QubitOp {
 
 impl Typed for Alloc {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.wire, SquinType::Wire);
+        typing.expect(self.qubit, SquinType::Qubit);
     }
 }
 
 impl Typed for Free {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.wire, SquinType::Wire);
+        typing.expect(self.qubit, SquinType::Qubit);
     }
 }
 
 impl Typed for Measure {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.wire, SquinType::Wire);
-        typing.expect(self.wire_out, SquinType::Wire);
-        typing.expect(self.result, SquinType::MeasurementResult);
+        typing.expect(self.qubit, SquinType::Qubit);
+        typing.expect(self.result, SquinType::Bool);
     }
 }
 
 impl Typed for Reset {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.wire, SquinType::Wire);
-        typing.expect(self.wire_out, SquinType::Wire);
+        typing.expect(self.qubit, SquinType::Qubit);
+        typing.expect(self.qubit_out, SquinType::Qubit);
     }
 }

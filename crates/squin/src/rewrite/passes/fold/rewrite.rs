@@ -11,36 +11,36 @@ use crate::ir::traits::Threads;
 use crate::ir::types::SquinType;
 use crate::rewrite::insert_near;
 
-/// Return the input wire and the output wire of the one-qubit gate `statement`.
-fn wires(stage: &StageInfo<Squin>, statement: Statement) -> (SSAValue, ResultValue) {
+/// Return the input qubit and the output qubit of the one-qubit gate `statement`.
+fn qubits(stage: &StageInfo<Squin>, statement: Statement) -> (SSAValue, ResultValue) {
     match statement.definition(stage) {
         Squin::Gate(gate) => gate.threads()[0],
         _ => unreachable!("a group holds phase gates only"),
     }
 }
 
-/// Build a one-qubit gate on `wire` with the output `wire_out`.
+/// Build a one-qubit gate on `qubit` with the output `qubit_out`.
 type Make = fn(SSAValue, ResultValue) -> Gate;
 
-const Z_GATE: Make = |wire, wire_out| {
+const Z_GATE: Make = |qubit, qubit_out| {
     let name = PauliName::Z;
     Gate::Pauli(Pauli {
         name,
-        wire,
-        wire_out,
+        qubit,
+        qubit_out,
     })
 };
-const S_GATE: Make = |wire, wire_out| root(RootName::S, wire, wire_out);
-const S_DAG_GATE: Make = |wire, wire_out| root(RootName::SDag, wire, wire_out);
-const T_GATE: Make = |wire, wire_out| root(RootName::T, wire, wire_out);
-const T_DAG_GATE: Make = |wire, wire_out| root(RootName::TDag, wire, wire_out);
+const S_GATE: Make = |qubit, qubit_out| root(RootName::S, qubit, qubit_out);
+const S_DAG_GATE: Make = |qubit, qubit_out| root(RootName::SDag, qubit, qubit_out);
+const T_GATE: Make = |qubit, qubit_out| root(RootName::T, qubit, qubit_out);
+const T_DAG_GATE: Make = |qubit, qubit_out| root(RootName::TDag, qubit, qubit_out);
 
-/// Return the root gate `name` from `wire` to `wire_out`.
-fn root(name: RootName, wire: SSAValue, wire_out: ResultValue) -> Gate {
+/// Return the root gate `name` from `qubit` to `qubit_out`.
+fn root(name: RootName, qubit: SSAValue, qubit_out: ResultValue) -> Gate {
     Gate::Root(Root {
         name,
-        wire,
-        wire_out,
+        qubit,
+        qubit_out,
     })
 }
 
@@ -89,38 +89,38 @@ pub(super) fn merge(
 
     let (others, _) = group.occurrences.split_at(group.occurrences.len() - 1);
     for other in others {
-        let (input, output) = wires(rewriter.stage(), other.statement);
+        let (input, output) = qubits(rewriter.stage(), other.statement);
         rewriter.replace_all_uses(output, input)?;
         rewriter.erase_statement(other.statement)?;
     }
-    let (mut wire, output) = wires(rewriter.stage(), anchor.0);
+    let (mut qubit, output) = qubits(rewriter.stage(), anchor.0);
     for make in gates {
-        wire = place(rewriter, anchor.0, wire, *make)?;
+        qubit = place(rewriter, anchor.0, qubit, *make)?;
     }
     if let Some(angle) = total(rewriter, anchor.0, &angles)? {
-        wire = place(rewriter, anchor.0, wire, |wire, wire_out| {
+        qubit = place(rewriter, anchor.0, qubit, |qubit, qubit_out| {
             Gate::Rotation(Rotation {
                 name: RotationName::Rz,
                 angle,
-                wire,
-                wire_out,
+                qubit,
+                qubit_out,
             })
         })?;
     }
-    rewriter.replace_all_uses(output, wire)?;
+    rewriter.replace_all_uses(output, qubit)?;
     rewriter.erase_statement(anchor.0)?;
     Ok(group.occurrences.len() - emitted)
 }
 
-/// Insert the gate that `make` builds on `wire` before `anchor`, and return its output wire.
+/// Insert the gate that `make` builds on `qubit` before `anchor`, and return its output qubit.
 fn place(
     rewriter: &mut Rewriter<'_, Squin>,
     anchor: Statement,
-    wire: SSAValue,
+    qubit: SSAValue,
     make: impl FnOnce(SSAValue, ResultValue) -> Gate,
 ) -> Result<SSAValue, RewriteError> {
-    let output = rewriter.new_result(SquinType::Wire);
-    insert_near(rewriter, anchor, Squin::Gate(make(wire, output)))?;
+    let output = rewriter.new_result(SquinType::Qubit);
+    insert_near(rewriter, anchor, Squin::Gate(make(qubit, output)))?;
     Ok(output.into())
 }
 

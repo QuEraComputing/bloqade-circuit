@@ -13,8 +13,8 @@ use crate::ir::dialects::gate::*;
 macro_rules! one_qubit {
     ($gate:ident, $names:ident { $($constructor:ident => $name:ident),+ $(,)? }) => {
         impl $gate {
-            $(pub(super) fn $constructor(wire: SSAValue, wire_out: ResultValue) -> Self {
-                Self { name: $names::$name, wire, wire_out }
+            $(pub(super) fn $constructor(qubit: SSAValue, qubit_out: ResultValue) -> Self {
+                Self { name: $names::$name, qubit, qubit_out }
             })+
         }
     };
@@ -37,8 +37,8 @@ one_qubit!(Root, RootName {
 macro_rules! rotations {
     ($($constructor:ident => $name:ident),+) => {
         impl Rotation {
-            $(pub(super) fn $constructor(angle: SSAValue, wire: SSAValue, wire_out: ResultValue) -> Self {
-                Self { name: RotationName::$name, angle, wire, wire_out }
+            $(pub(super) fn $constructor(angle: SSAValue, qubit: SSAValue, qubit_out: ResultValue) -> Self {
+                Self { name: RotationName::$name, angle, qubit, qubit_out }
             })+
         }
     };

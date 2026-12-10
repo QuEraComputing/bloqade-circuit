@@ -47,7 +47,7 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for QubitLeakage {
 /// no loss of three or more atoms together.
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for CorrelatedLoss {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        match self.wires.len() {
+        match self.qubits.len() {
             1 => emitter.channel(self, "loss", &[self.p]),
             2 => emitter.correlated_loss(self, self.p),
             count => Err(PpvmError::Unsupported(format!(

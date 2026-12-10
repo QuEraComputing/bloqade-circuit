@@ -1,18 +1,17 @@
-stage @kernel fn @main() -> Tensor[MeasurementResult; 2];
+stage @kernel fn @main() -> Array[Bool; 2];
 
-specialize @kernel fn @main() -> Tensor[MeasurementResult; 2] digraph ^main() {
-  %n = constant 2 -> Int;
-  %zero = constant 0 -> Int;
-  %one = constant 1 -> Int;
-  %r0 = alloc_register %n -> Tensor[Wire; 2];
-  %r4 = tensor.update %r0 [(%zero), (%one)] do digraph ^prepare(%a0: Wire, %b0: Wire) {
-    %a1 = x %a0;
-    %a2 = x %a1;
-    %a3 = h %a2;
-    %a4, %b1 = cx %a3, %b0;
-    yield %a4, %b1;
-  } -> Tensor[Wire; 2];
-  %r5, %bits = measure_register %r4 -> Tensor[Wire; 2], Tensor[MeasurementResult; 2];
-  free_register %r5;
+// Prepare the Bell state (|00> + |11>) / √2 and measure both qubits.
+// The two outcomes always agree.
+specialize @kernel fn @main() -> Array[Bool; 2] digraph ^main() {
+  %zero = constant 0 -> u64;
+  %one = constant 1 -> u64;
+  %r0 = alloc_register(2) -> Array[Qubit; 2];
+  %r1, %a0 = array.take(%r0, %zero):Array[Qubit; 2] -> Array[Qubit; 2], Qubit;
+  %r2, %b0 = array.take(%r1, %one):Array[Qubit; 2] -> Array[Qubit; 2], Qubit;
+  %a1 = h %a0;
+  %a2, %b1 = cx %a1, %b0;
+  %r3 = array.set(%r2, %zero, %a2):Array[Qubit; 2] -> Array[Qubit; 2];
+  %r4 = array.set(%r3, %one, %b1):Array[Qubit; 2] -> Array[Qubit; 2];
+  %bits = measure_register Z %r4 -> Array[Bool; 2];
   yield %bits;
 }

@@ -21,9 +21,15 @@ impl Typed for If {
 }
 
 /// Check that the graph takes the index and the inputs, and yields the types of its edge ports.
+///
+/// The bounds and the index have one integer type: `Int`, or `u64` for a
+/// loop whose index reads an array.
 impl Typed for For {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        let integer = SquinType::Number(ArithType::I64);
+        let integer = match typing.ty(self.start) {
+            SquinType::Number(ArithType::U64) => SquinType::Number(ArithType::U64),
+            _ => SquinType::Number(ArithType::I64),
+        };
         typing.each([self.start, self.end, self.step], integer);
         if typing
             .integer_constant(self.step)

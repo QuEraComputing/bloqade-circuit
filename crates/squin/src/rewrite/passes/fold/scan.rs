@@ -41,10 +41,10 @@ impl Scan {
         self.done
     }
 
-    /// Record the phase of `gate` if it has one, and give each output wire its parity.
+    /// Record the phase of `gate` if it has one, and give each output qubit its parity.
     fn gate(&mut self, statement: Statement, gate: &Gate) {
         let threads = gate.threads();
-        let inputs: Vec<Parity> = threads.iter().map(|(wire, _)| self.parity(*wire)).collect();
+        let inputs: Vec<Parity> = threads.iter().map(|(qubit, _)| self.parity(*qubit)).collect();
         let outputs = if let Some(phase) = phase(gate) {
             self.record(statement, phase, &inputs[0]);
             inputs
@@ -79,13 +79,13 @@ impl Scan {
         group.push(occurrence);
     }
 
-    /// Return the parity of `wire`, and give it a fresh variable if it has none.
-    fn parity(&mut self, wire: SSAValue) -> Parity {
-        if let Some(parity) = self.parities.get(&wire) {
+    /// Return the parity of `qubit`, and give it a fresh variable if it has none.
+    fn parity(&mut self, qubit: SSAValue) -> Parity {
+        if let Some(parity) = self.parities.get(&qubit) {
             return parity.clone();
         }
         let parity = self.fresh();
-        self.parities.insert(wire, parity.clone());
+        self.parities.insert(qubit, parity.clone());
         parity
     }
 
@@ -108,9 +108,9 @@ impl Scan {
     }
 }
 
-/// Check whether `statement` consumes a wire or owns a graph, as control flow does.
+/// Check whether `statement` consumes a qubit or owns a graph, as control flow does.
 fn ends_groups(stage: &StageInfo<Squin>, statement: Statement) -> bool {
     let mut operands = statement.arguments(stage);
-    let consumes = operands.any(|value| *value.expect_info(stage).ty() == SquinType::Wire);
+    let consumes = operands.any(|value| *value.expect_info(stage).ty() == SquinType::Qubit);
     consumes || statement.definition(stage).digraphs().next().is_some()
 }

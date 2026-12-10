@@ -17,9 +17,9 @@ macro_rules! rules {
     )*};
 }
 
+mod array;
 mod classical;
 mod control;
 mod loops;
 mod quantum;
 mod register;
-mod tensor;

@@ -19,7 +19,7 @@ fn a_comparison_with_an_integer_result_fails() {
 }
 
 #[test]
-fn a_function_cannot_return_a_wire_as_an_integer() {
+fn a_function_cannot_return_a_qubit_as_an_integer() {
     assert_eq!(rules("", "%a = alloc; yield %a;"), [Rule::Type]);
 }
 
@@ -44,16 +44,11 @@ fn a_kernel_graph_must_match_its_declared_parameters() {
 }
 
 #[test]
-fn each_read_of_a_measurement_result_gives_a_bool() {
+fn a_measurement_gives_a_bool_for_the_bitwise_statements() {
     let body = "                %a0 = alloc;
-                %a1, %m = measure %a0;
-                %zero = is_zero %m;
-                %one = is_one %m;
-                %lost = is_lost %m;
-                %either = or %zero, %one -> Bool;
-                %kept = not %lost -> Bool;
-                %sure = and %either, %kept -> Bool;
-                free %a1;
+                %m = measure X %a0;
+                %zero = not %m -> Bool;
+                %either = or %zero, %m -> Bool;
                 %n = constant 0 -> Int;
                 yield %n;";
     assert_eq!(violations("", body), []);

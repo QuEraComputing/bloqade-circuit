@@ -58,9 +58,9 @@ fn the_noise_pass_adds_one_channel_after_each_gate() {
         one_qubit: 0.001,
         two_qubit: 0.01,
     };
-    assert_eq!(passes::add_noise(&mut program, stage, model).unwrap(), 4);
+    assert_eq!(passes::add_noise(&mut program, stage, model).unwrap(), 2);
     let text = program.sprint();
-    assert_eq!(text.matches("= depolarize (").count(), 3, "{text}");
+    assert_eq!(text.matches("= depolarize (").count(), 1, "{text}");
     assert_eq!(text.matches("= depolarize2 (").count(), 1, "{text}");
     verify(program.stage(stage).and_then(SquinStage::squin).unwrap()).unwrap();
     let silent = NoiseModel::default();
@@ -83,8 +83,7 @@ fn a_certain_x_error_flips_and_a_certain_loss_loses_the_atom() {
         %a = alloc; %b = alloc;
         %a1 = pauli_channel(%one, %zero, %zero) %a;
         %b1 = qubit_loss(%one) %b;
-        %a2, %ma = measure %a1; %b2, %mb = measure %b1;
-        free %a2; free %b2;
+        %ma = measure Z %a1; %mb = measure Z %b1;
         %n = constant 0 -> Int; yield %n;";
     assert_eq!(common::ppvm::run(&common::kernel("", body)), [One, Lost]);
 }
@@ -104,7 +103,7 @@ fn the_list_channels_print_and_parse_back() {
         %a = alloc; %b = alloc;
         %a1, %b1 = pauli_channel2({}) %a, %b;
         %a2 = qubit_leakage(%zero, %one) %a1;
-        %a3, %b2 = correlated_loss(%one) %a2, %b1 -> Wire, Wire;
+        %a3, %b2 = correlated_loss(%one) %a2, %b1 -> Qubit, Qubit;
         free %a3; free %b2;
         %n = constant 0 -> Int; yield %n;",
         only_xx()
@@ -115,7 +114,7 @@ fn the_list_channels_print_and_parse_back() {
         "{printed}"
     );
     assert!(
-        printed.contains("correlated_loss (%one) %a2, %b1 -> Wire, Wire;"),
+        printed.contains("correlated_loss (%one) %a2, %b1 -> Qubit, Qubit;"),
         "{printed}"
     );
     let reparsed = common::check(&printed).unwrap_or_else(|error| panic!("{error:?}"));
@@ -129,8 +128,8 @@ fn the_list_channels_print_and_parse_back() {
 #[test]
 fn a_certain_xx_error_flips_both_and_a_certain_correlated_loss_loses_both() {
     use ppvm_vihaco::measurements::MeasurementOutcome::{Lost, One};
-    let measured = "%a8, %ma = measure %a7; %b8, %mb = measure %b7;
-        free %a8; free %b8; %n = constant 0 -> Int; yield %n;";
+    let measured = "%ma = measure Z %a7; %mb = measure Z %b7;
+        %n = constant 0 -> Int; yield %n;";
     let start =
         "%one = constant 1.0 -> Float; %zero = constant 0.0 -> Float; %a = alloc; %b = alloc;";
     let flip = format!(
@@ -138,7 +137,7 @@ fn a_certain_xx_error_flips_both_and_a_certain_correlated_loss_loses_both() {
         only_xx()
     );
     assert_eq!(common::ppvm::run(&common::kernel("", &flip)), [One, One]);
-    let lose = format!("{start} %a7, %b7 = correlated_loss(%one) %a, %b -> Wire, Wire; {measured}");
+    let lose = format!("{start} %a7, %b7 = correlated_loss(%one) %a, %b -> Qubit, Qubit; {measured}");
     assert_eq!(common::ppvm::run(&common::kernel("", &lose)), [Lost, Lost]);
 }
 
@@ -149,8 +148,7 @@ fn depolarize_flips_a_qubit_in_two_thirds_of_its_errors() {
     // Of the three Pauli errors, `x` and `y` flip the zero state and `z` keeps it.
     let body = "%p = constant 0.3 -> Float; %a = alloc;
         %a1 = depolarize(%p) %a;
-        %a2, %m = measure %a1; free %a2;
-        %n = constant 0 -> Int; yield %n;";
+        %m = measure Z %a1;        %n = constant 0 -> Int; yield %n;";
     let program = common::kernel("", body);
     let shots = 2000;
     let flips = (0..shots)

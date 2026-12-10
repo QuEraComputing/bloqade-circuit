@@ -1,22 +1,21 @@
-stage @kernel fn @prepare(Wire) -> (Wire, MeasurementResult);
-stage @kernel fn @main() -> MeasurementResult;
+stage @kernel fn @prepare(Qubit) -> (Qubit, Bool);
+stage @kernel fn @main() -> Bool;
 
 // Entangle the data qubit with a fresh ancilla and measure the ancilla.
-// The kernel returns the data wire and the outcome.
-specialize @kernel fn @prepare(Wire) -> (Wire, MeasurementResult) digraph ^prepare(%q: Wire) {
+// The kernel returns the data qubit and the outcome.
+specialize @kernel fn @prepare(Qubit) -> (Qubit, Bool) digraph ^prepare(%q: Qubit) {
   %a = alloc;
   %q1 = h %q;
   %q2, %a1 = cx %q1, %a;
-  %a2, %m = measure %a1;
-  free %a2;
+  %m = measure Z %a1;
   yield %q2, %m;
 }
 
 // Call @prepare twice. Each call has two results, one for each element of the tuple.
-specialize @kernel fn @main() -> MeasurementResult digraph ^main() {
+specialize @kernel fn @main() -> Bool digraph ^main() {
   %q0 = alloc;
-  %q1, %m1 = call.named @prepare(%q0) -> Wire, MeasurementResult;
-  %q2, %m2 = call.named @prepare(%q1) -> Wire, MeasurementResult;
+  %q1, %m1 = call.named @prepare(%q0) -> Qubit, Bool;
+  %q2, %m2 = call.named @prepare(%q1) -> Qubit, Bool;
   free %q2;
   yield %m2;
 }

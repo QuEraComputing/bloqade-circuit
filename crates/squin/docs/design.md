@@ -2,26 +2,26 @@
 
 ## 1. Core invariant
 
-Every body is a dataflow graph, and every qubit value is linear. A node runs once its operands exist, so the text order of the nodes carries no meaning. A gate consumes its input wires and returns new ones, so the wires of a qubit spell out the order of its gates.
+Every body is a dataflow graph, and every qubit value is linear. A node runs once its operands exist, so the text order of the nodes carries no meaning. A gate consumes its `Qubit` operands and returns new values, so the chain of values of one qubit spells out the order of its gates.
 
 ```
 %a0 = alloc;
 %a1 = h %a0;           // h consumes %a0 and returns %a1
-%a2, %m = measure %a1; // the next wire and the outcome
-free %a2;
+%m = measure Z %a1;    // measure consumes %a1 and returns a Bool
+
 ```
 
 ## 2. Value types
 
-A linear value has exactly one use in each graph. A classical value has any number of uses. Code reads a measurement outcome by its result value, so two measurements of different qubits need no fixed order.
+A linear value has exactly one use in each graph. A classical value has any number of uses. A measurement consumes its qubit and returns a `Bool`, which is true for the outcome one. A lost atom reads as `false`, and only the ppvm record shows the loss. Two measurements of different qubits need no fixed order.
 
 | Type | Kind | Rule |
 |---|---|---|
-| `Wire` | linear | one use in each graph |
-| `Tensor[Wire; 2, 3]` | linear | `tensor.update` reaches its elements |
-| `Int`, `Float`, `Bool`, `MeasurementResult` | classical | any number of uses |
-| `Tensor[Bool; 6]`, `Tensor[MeasurementResult; 2, 3]` | classical | immutable |
-| `(Wire, MeasurementResult)` | signatures only | one value for each element |
+| `Qubit` | linear | one use in each graph |
+| `Array[Qubit; 3]` | linear | `array.take` and `array.set` move its qubits |
+| `Int`, `Float`, `Bool`, `Bool` | classical | any number of uses |
+| `Array[Bool; 6]`, `Vector[Int]` | classical | immutable |
+| `(Qubit, Bool)` | signatures only | one value for each element |
 
 ## 3. Statement structs
 
@@ -30,19 +30,18 @@ Each statement is one Rust struct. Kirin derives the parser, the printer and the
 ```rust
 #[derive(Dialect, HasParser, PrettyPrint)]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$measure {wire}")]
+#[chumsky(format = "$measure {basis} {qubit}")]
 pub struct Measure {
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
-    #[kirin(type = SquinType::MeasurementResult)]
+    pub basis: Basis, // Z or X
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Bool)]
     pub result: ResultValue,
 }
 
 // Nine structs cover all 22 gates. A name field picks the gate of a family.
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "{name} {wire}")]
-pub struct Pauli { pub name: PauliName, pub wire: SSAValue, pub wire_out: ResultValue }
+#[chumsky(format = "{name} {qubit}")]
+pub struct Pauli { pub name: PauliName, pub qubit: SSAValue, pub qubit_out: ResultValue }
 ```
 
 The `Squin` language wraps one enum for each dialect. Kirin's own dialects supply the constants, the arithmetic, the comparisons and the calls.
@@ -54,9 +53,10 @@ pub enum Squin {
     #[wraps(...)] Qubit(QubitOp),
     #[wraps(...)] Register(RegisterOp),
     #[wraps(...)] Gate(Gate),
-    #[wraps(...)] Tensor(TensorOp),
+    #[wraps(...)] Array(ArrayOp),
+    #[wraps(...)] Vector(VectorOp),
     #[wraps(...)] Control(Control),
-    // The other variants wrap Constant, Arith, Cmp, Bitwise, Noise and Measurement.
+    // The other variants wrap Constant, Arith, Cmp, Bitwise, Noise, Array and Vector.
 }
 ```
 
@@ -67,8 +67,8 @@ pub enum Squin {
 | `qubit` | `alloc`, `free`, `measure`, `reset` |
 | `gate` | `x`, `y`, `z`, `h`, `s`, `t`, `sqrt_x`, `sqrt_y` and their adjoints, `rx`, `ry`, `rz`, `u3`, `phased_xz`, `cx`, `cy`, `cz`, `swap`, `ccz` |
 | `register` | `alloc_register`, `free_register`, `measure_register`, `pack`, `split`, `join`, `length` |
-| `tensor` | `tensor.new`, `tensor.get`, `tensor.set`, `tensor.len`, `tensor.offset`, `tensor.update` |
-| `measurement` | `is_zero`, `is_one`, `is_lost` |
+| `array` | `array.splat`, `array.get`, `array.take`, `array.set`, `array.and` |
+| `vector` | `vector.new`, `vector.get`, `vector.set`, `vector.len`, `vector.to_mask` |
 | `noise` | `depolarize`, `depolarize2`, `pauli_channel`, `pauli_channel2`, `qubit_loss`, `qubit_leakage`, `correlated_loss` |
 
 ## 4. Graphs and ports
@@ -100,18 +100,17 @@ The `inputs` fill the edge ports first and the captures after them. An edge port
 The example injects an `rz` rotation. It repeats the attempt until the ancilla reads 0, and it doubles the angle after each failure.
 
 ```
-%d2, %t1 = while (%d1, %theta) do digraph ^inject(%d: Wire, %t: Float) {
+%d2, %t1 = while (%d1, %theta) do digraph ^inject(%d: Qubit, %t: Float) {
   %anc = alloc;
   %a1 = h %anc;
   %a2 = rz(%t) %a1;
   %d3, %a3 = cx %d, %a2;
-  %a4, %m = measure %a3;
-  free %a4;
-  %done = is_zero %m;
+  %m = measure Z %a3;
+  %done = not %m -> Bool;
   %two = constant 2.0 -> Float;
   %t2 = mul %t, %two -> Float;
   yield %done, %d3, %t2;    // stop flag first, then the carried ports
-} -> Wire, Float;
+} -> Qubit, Float;
 ```
 
 ![rz_injection](figures/rz_injection.svg)
@@ -120,57 +119,54 @@ The example injects an `rz` rotation. It repeats the attempt until the ancilla r
 - `while`: a do-while loop. The first yield is the stop flag.
 - `if`: both arms have the same ports.
 
-## 6. Tensors
+## 6. Arrays
 
-A tensor has a shape, and its last axis varies fastest. `tensor.update` runs a graph on selected cells and writes each yield back to its cell. The other cells pass through unchanged. One update can select cells from several tensors, such as `%a [(%i)], %b [(%j)]`, so a gate between two registers needs no nested update. The ports take the cells tensor by tensor, and each tensor has one result. Extra operands in parentheses become ports after the cell ports, and the yields after the cell yields become extra results, so a body can use an ancilla.
+The array and vector dialects follow the dialects of bloqade-qec. Each statement is pure and names its type after a colon. `array.get` copies a classical element. A qubit is linear, so `array.take` moves it out and leaves a hole, and `array.set` moves a qubit back into the hole.
+
+As in qec, the type fixes the length of an array, and an index is a `u64`. An `ArrayElement` is a `Scalar(QubitType)` or a `Primitive(PrimitiveType)`, and a vector holds primitives only. `alloc_register(n)` and `split(k)` take their numbers as attributes. Kirin's parser reads every integer literal as an `i64`, so the verifier accepts `constant 0 -> u64` and `Scalar::typed` gives the `u64` value.
 
 ```
-%grid = alloc_register %size -> Tensor[Wire; 2, 3];
-%out = tensor.update %grid [(%zero, %two), (%one, %zero)] do digraph ^pair(%a: Wire, %b: Wire) {
-  %first = h %a;
-  %left, %right = cx %first, %b;
-  yield %left, %right;      // written back to (0, 2) and (1, 0)
-} -> Tensor[Wire; 2, 3];
+%zero = constant 0 -> u64;
+%one = constant 1 -> u64;
+%r1, %a = array.take(%r0, %zero):Array[Qubit; 2] -> Array[Qubit; 2], Qubit;
+%r2, %b = array.take(%r1, %one):Array[Qubit; 2] -> Array[Qubit; 2], Qubit;
+%a1 = h %a;
+%a2, %b1 = cx %a1, %b;
+%r3 = array.set(%r2, %zero, %a2):Array[Qubit; 2] -> Array[Qubit; 2];
+%r4 = array.set(%r3, %one, %b1):Array[Qubit; 2] -> Array[Qubit; 2];
 ```
 
 ```rust
-pub enum TensorOp {
-    New(New), Get(Get), Set(Set), Len(Len), Offset(Offset),
-    Update(TensorUpdate),
-}
-
-pub struct TensorUpdate {
-    pub tensors: Vec<SSAValue>,
-    pub indices: Vec<SSAValue>,   // the cells, flattened in axis order, tensor by tensor
-    pub groups: Groups,           // the shape and the cell count of each tensor
-    pub inputs: Vec<SSAValue>,    // the extra wires, such as an ancilla
-    pub body: DiGraph,
-    pub results: Vec<ResultValue>, // one for each tensor
-    pub outputs: Vec<ResultValue>, // one for each extra wire
+#[kirin(pure, builders, type = SquinType)]
+#[chumsky(format = "$array.take({vector}, {index}):{typ} -> {array_out:type}, {result:type}")]
+pub struct Take {
+    pub typ: ArrayType,
+    pub vector: SSAValue, // the array, named as in qec
+    #[kirin(type = SquinType::Number(ArithType::U64))]
+    pub index: SSAValue,
+    pub array_out: ResultValue, // the array with a hole at the index
+    pub result: ResultValue,    // the qubit
 }
 ```
 
-![grid_pair](figures/grid_pair.svg)
-
-`tensor.update` is close to StableHLO `scatter`: indices plus a body that computes each new element, and a new tensor as the result. The verifier rejects a cell that an update selects twice and a tensor that an update names twice.
+Each take and each set consumes the array and returns a new one, so the single-use rule covers registers. The `Hole` rule follows the holes of each register in one graph. It rejects a take from a hole, a set into a full element, and any other read of a register with a hole.
 
 ## 7. Kernels and calls
 
-A kernel can return several values. Its signature names them as a tuple, and a call has one result for each element. No value has a tuple type, so each wire stays its own linear value.
+A kernel can return several values. Its signature names them as a tuple, and a call has one result for each element. No value has a tuple type, so each qubit stays its own linear value.
 
 ```
-stage @kernel fn @prepare(Wire) -> (Wire, MeasurementResult);
+stage @kernel fn @prepare(Qubit) -> (Qubit, Bool);
 
-specialize @kernel fn @prepare(Wire) -> (Wire, MeasurementResult) digraph ^prepare(%q: Wire) {
+specialize @kernel fn @prepare(Qubit) -> (Qubit, Bool) digraph ^prepare(%q: Qubit) {
   %a = alloc;
   %q1 = h %q;
   %q2, %a1 = cx %q1, %a;
-  %a2, %m = measure %a1;
-  free %a2;
+  %m = measure Z %a1;
   yield %q2, %m;
 }
 
-%q1, %m1 = call.named @prepare(%q0) -> Wire, MeasurementResult;
+%q1, %m1 = call.named @prepare(%q0) -> Qubit, Bool;
 ```
 
 ppvm gives each qubit one fixed index, so it needs a kernel without calls. `inline` checks every call first. Then Kirin's `Rewriter` clones each callee node into the graph of the call with an `IRMap`, moves the uses of each call result to the copied yield, and erases the call. Kirin's clone does not copy value names, so inlined values print with numbers such as `%13`.
@@ -199,16 +195,16 @@ Each meaning of a statement is one trait implementation. A new statement needs o
 ```rust
 impl Typed for Measure {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
-        typing.expect(self.wire, SquinType::Wire);
-        typing.expect(self.wire_out, SquinType::Wire);
-        typing.expect(self.result, SquinType::MeasurementResult);
+        typing.expect(self.qubit, SquinType::Qubit);
+        typing.expect(self.qubit_out, SquinType::Qubit);
+        typing.expect(self.result, SquinType::Bool);
     }
 }
 
 impl<I: SparseForwardInterp> Interpretable<I, ForwardEval> for Measure {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
-        let qubit = interp.read(self.wire)?;
-        interp.write(self.wire_out, qubit)?;      // the same qubit
+        let qubit = interp.read(self.qubit)?;
+        interp.write(self.qubit_out, qubit)?;      // the same qubit
         interp.write(self.result, I::Value::untracked())?;
         Ok(SparseForwardEffect::Next)
     }
@@ -251,7 +247,7 @@ pub fn optimize(pipeline, stage) -> Result<usize, StagePassError> {
 
 ## 10. Verifier rules
 
-Each rule reads one graph at a time. The verifier counts the uses of each linear value. It does not follow a qubit through a loop or a register.
+Each rule reads one graph at a time. The verifier counts the uses of each linear value and follows the holes of each register. It does not follow a qubit through a loop.
 
 | Rule | Check |
 |---|---|
@@ -260,10 +256,11 @@ Each rule reads one graph at a time. The verifier counts the uses of each linear
 | `SingleUse` | Each linear value has exactly one use in its graph. |
 | `Capture` | A capture holds only a classical value. |
 | `Call` | Each call names one live kernel, and no kernel reaches itself. |
+| `Hole` | A take reads a full element, a set fills a hole, and other statements read full registers. |
 
 ```
-[SingleUse] %b0 has the linear type Wire and 2 uses.
-[SingleUse] %a1 has the linear type Wire and 2 uses.
+[SingleUse] %b0 has the linear type Qubit and 2 uses.
+[SingleUse] %a1 has the linear type Qubit and 2 uses.
 ```
 
 ## 11. Kernel execution
@@ -277,8 +274,10 @@ circuit::circuit.reset
 cpu::cpu.const u64, 1            // %a1 = h %anc
 circuit::circuit.h
 ...
-cpu::cpu.const u64, 1            // %a4, %m = measure %a3
+cpu::cpu.const u64, 1            // %m = measure Z %a3
 circuit::circuit.measure
+cpu::cpu.const u32, 1
+cpu::cpu.eq u32                  // true for the outcome one
 ...
 cpu::cpu.cond_br @l1, @l0
 ```
@@ -286,4 +285,4 @@ cpu::cpu.cond_br @l1, @l0
 ## 12. Alternatives and limits
 
 - **Alternatives:** a CFG of blocks with `circuit` regions, qubit references that gates change in place, and a record token that orders measurements. Each one adds a boundary or a hidden order that the graph form avoids.
-- **Limits:** a wire tensor has one form of element access, `tensor.update`. An update of two or more cells of one wire tensor needs constant coordinates, and an update of one cell in total at run-time coordinates must yield its own qubit back to the cell. `alloc_register` takes a size that its result type already gives. ppvm needs a kernel without calls, and it records independent measurements in the node order of the graph.
+- **Limits:** an array has one axis. If an index is known only at run time, the verifier cannot follow the holes after a set at that index, and ppvm needs the set at that index to put back the qubit that the take moved out. ppvm needs a kernel without calls, and it records independent measurements in the node order of the graph.

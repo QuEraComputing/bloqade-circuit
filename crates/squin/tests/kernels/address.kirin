@@ -1,21 +1,18 @@
-stage @kernel fn @main() -> Tensor[MeasurementResult; 3];
+stage @kernel fn @main() -> Array[Bool; 3];
 
-specialize @kernel fn @main() -> Tensor[MeasurementResult; 3] digraph ^main() {
-  %n = constant 3 -> Int;
-  %one = constant 1 -> Int;
-  %last = sub %n, %one -> Int;
-  %r0 = alloc_register %n -> Tensor[Wire; 3];
+specialize @kernel fn @main() -> Array[Bool; 3] digraph ^main() {
+  %n = constant 3 -> u64;
+  %one = constant 1 -> u64;
+  %last = sub %n, %one -> u64;
+  %r0 = alloc_register(3) -> Array[Qubit; 3];
   %fresh = alloc;
-  %r2, %b0 = tensor.update %r0 [(%last)] (%fresh) do digraph ^entangle(%a0: Wire, %f: Wire) {
-    %a1 = h %a0;
-    %a2, %b = cx %a1, %f;
-    yield %a2, %b;
-  } -> Tensor[Wire; 3], Wire;
-  %r3, %old = tensor.update %r2 [(%one)] (%b0) do digraph ^move(%cell: Wire, %new: Wire) {
-    yield %new, %cell;
-  } -> Tensor[Wire; 3], Wire;
+  %r1, %a0 = array.take(%r0, %last):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+  %a1 = h %a0;
+  %a2, %b0 = cx %a1, %fresh;
+  %r2 = array.set(%r1, %last, %a2):Array[Qubit; 3] -> Array[Qubit; 3];
+  %r3, %old = array.take(%r2, %one):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+  %r4 = array.set(%r3, %one, %b0):Array[Qubit; 3] -> Array[Qubit; 3];
   free %old;
-  %r4, %bits = measure_register %r3 -> Tensor[Wire; 3], Tensor[MeasurementResult; 3];
-  free_register %r4;
+  %bits = measure_register Z %r4 -> Array[Bool; 3];
   yield %bits;
 }

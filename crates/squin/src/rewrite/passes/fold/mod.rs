@@ -13,7 +13,7 @@
 //! rotation at the last gate of the group, because every angle value exists
 //! there.
 //!
-//! The pass drops global phases. A statement that consumes a wire, such as
+//! The pass drops global phases. A statement that consumes a qubit, such as
 //! `measure`, ends every group.
 
 mod group;

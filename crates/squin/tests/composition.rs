@@ -20,12 +20,11 @@ enum SmallLanguage {
     Gate(gate::Gate),
 }
 
-const PROGRAM: &str = "stage @small fn @main() -> MeasurementResult;
-specialize @small fn @main() -> MeasurementResult digraph ^main() {
+const PROGRAM: &str = "stage @small fn @main() -> Bool;
+specialize @small fn @main() -> Bool digraph ^main() {
   %a0 = alloc;
   %a1 = h %a0;
-  %a2, %bit = measure %a1;
-  free %a2;
+  %bit = measure Z %a1;
   yield %bit;
 }
 ";
@@ -37,7 +36,7 @@ fn another_language_parses_and_prints_the_squin_statements() {
     pipeline.parse(PROGRAM).expect("the program parses");
     let printed = pipeline.sprint();
     assert!(printed.contains("%a1 = h %a0;"), "{printed}");
-    assert!(printed.contains("measure %a1;"), "{printed}");
+    assert!(printed.contains("%bit = measure Z %a1;"), "{printed}");
     let mut reparsed: kirin::prelude::Program<StageInfo<SmallLanguage>> =
         kirin::prelude::Program::new();
     reparsed.parse(&printed).expect("the printed text parses");
@@ -47,24 +46,24 @@ fn another_language_parses_and_prints_the_squin_statements() {
 #[test]
 fn the_builders_give_the_fixed_result_types() {
     let mut stage: StageInfo<SmallLanguage> = StageInfo::default();
-    let (wire, result) = stage.with_builder(|builder| {
+    let (qubit, result) = stage.with_builder(|builder| {
         let alloc = qubit::Alloc::new(builder);
-        let measure = qubit::Measure::new(builder, alloc.wire);
-        (measure.wire_out, measure.result)
+        let measure = qubit::Measure::new(builder, squin::Basis::Z, alloc.qubit);
+        (alloc.qubit, measure.result)
     });
     let ty = |value: ResultValue| *SSAValue::from(value).expect_info(&stage).ty();
     assert_eq!(
-        (ty(wire), ty(result)),
-        (SquinType::Wire, SquinType::MeasurementResult)
+        (ty(qubit), ty(result)),
+        (SquinType::Qubit, SquinType::Bool)
     );
 }
 
 #[test]
 fn the_shape_traits_work_on_the_wrapped_statements() {
-    let (wire, wire_out) = (SSAValue::from(TestSSAValue(0)), TestSSAValue(1));
+    let (qubit, qubit_out) = (SSAValue::from(TestSSAValue(0)), TestSSAValue(1));
     let h = gate::H {
-        wire,
-        wire_out: SSAValue::from(wire_out).into(),
+        qubit,
+        qubit_out: SSAValue::from(qubit_out).into(),
     };
     assert_eq!(h.threads().len(), 1);
 }

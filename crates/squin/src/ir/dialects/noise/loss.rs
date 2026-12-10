@@ -10,65 +10,65 @@ use smallvec::smallvec;
 use crate::ir::traits::{Pairs, Threads};
 use crate::ir::types::SquinType;
 
-/// Lose the atom of the qubit of `wire` with probability `p`.
+/// Lose the atom of the qubit that `qubit` names with probability `p`.
 ///
-/// A later measurement of a lost atom gives a result for which `is_lost` holds.
+/// A later measurement of a lost atom gives `false`. Only the ppvm record shows the loss.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$qubit_loss({p}) {wire}")]
+#[chumsky(format = "$qubit_loss({p}) {qubit}")]
 pub struct QubitLoss {
     pub p: SSAValue,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
-/// Leak the qubit of `wire` into the zero state with probability `p0` and into the one state with probability `p1`.
+/// Leak the qubit that `qubit` names into the zero state with probability `p0` and into the one state with probability `p1`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$qubit_leakage({p0}, {p1}) {wire}")]
+#[chumsky(format = "$qubit_leakage({p0}, {p1}) {qubit}")]
 pub struct QubitLeakage {
     pub p0: SSAValue,
     pub p1: SSAValue,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
-/// Lose the atoms of all qubits of `wires` together with probability `p`.
+/// Lose the atoms of all qubits that `qubits` names together with probability `p`.
 ///
-/// The text names one type for each output wire, as in
-/// `%a1, %b1 = correlated_loss(%p) %a, %b -> Wire, Wire`.
+/// The text names one type for each output qubit, as in
+/// `%a1, %b1 = correlated_loss(%p) %a, %b -> Qubit, Qubit`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$correlated_loss({p}) {wires} -> {wires_out:type}")]
+#[chumsky(format = "$correlated_loss({p}) {qubits} -> {qubits_out:type}")]
 pub struct CorrelatedLoss {
     pub p: SSAValue,
-    pub wires: Vec<SSAValue>,
-    pub wires_out: Vec<ResultValue>,
+    pub qubits: Vec<SSAValue>,
+    pub qubits_out: Vec<ResultValue>,
 }
 
 impl Threads for QubitLoss {
     fn threads(&self) -> Pairs {
-        smallvec![(self.wire, self.wire_out)]
+        smallvec![(self.qubit, self.qubit_out)]
     }
 }
 
 impl Threads for QubitLeakage {
     fn threads(&self) -> Pairs {
-        smallvec![(self.wire, self.wire_out)]
+        smallvec![(self.qubit, self.qubit_out)]
     }
 }
 
 impl Threads for CorrelatedLoss {
     fn threads(&self) -> Pairs {
-        self.wires
+        self.qubits
             .iter()
             .copied()
-            .zip(self.wires_out.iter().copied())
+            .zip(self.qubits_out.iter().copied())
             .collect()
     }
 }

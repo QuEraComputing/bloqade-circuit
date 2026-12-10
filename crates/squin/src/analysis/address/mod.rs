@@ -1,15 +1,15 @@
-//! Find the qubit that each wire carries.
+//! Find the physical qubit that each `Qubit` value names.
 //!
 //! The analysis runs Kirin's sparse forward engine over one function with the
-//! `Address` domain. `alloc` names a fresh qubit by its statement, a gate passes
-//! the qubit of each input wire to its output wire, and a `tensor.update` at
-//! known coordinates takes the qubit of that register element. Integer constants and
-//! arithmetic on them stay known, so a computed index such as `add %i, %one`
-//! still selects one element.
+//! `Address` domain. `alloc` names a fresh qubit by its statement, a gate
+//! passes the qubit of each operand to its result, and an `array.take` at a
+//! known index takes the qubit of that register element. Integer constants
+//! and arithmetic on them stay known, so a computed index such as
+//! `add %i, %one` still selects one element.
 //!
 //! An emitter for a target with fixed qubit numbers, such as ppvm, reads the
-//! facts. A wire whose fact is `Top` has no fixed qubit, for example the cell
-//! of an update at a loop index.
+//! facts. A `Qubit` value whose fact is `Top` has no fixed qubit, for example
+//! the result of an `array.take` at a loop index.
 
 mod bitwise;
 mod classical;
@@ -25,7 +25,7 @@ use kirin_interpreter::engine::{
     LinkTarget, SparseForwardInterpreter,
 };
 
-use crate::analysis::{BranchFrame, CountedFrame, TensorUpdateFrame, WhileFrame};
+use crate::analysis::{BranchFrame, CountedFrame, WhileFrame};
 use crate::ir::{Program, SquinStage};
 pub use value::{Address, QubitId};
 
@@ -43,7 +43,6 @@ pub enum AddressFrame<V, E> {
     Branch(BranchFrame<V, E>),
     Counted(CountedFrame<V, E>),
     While(WhileFrame<V, E>),
-    TensorUpdate(TensorUpdateFrame<V, E>),
 }
 
 /// Tell why the address analysis stopped.

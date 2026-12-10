@@ -8,7 +8,7 @@ use std::fmt;
 
 use kirin_arith::ArithType;
 
-use crate::ir::types::{Length, SquinType};
+use crate::ir::types::SquinType;
 
 /// Name the ppvm type of one local.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,9 +16,9 @@ pub enum Kind {
     I64,
     F64,
     Bool,
-    /// A measurement outcome: 0 for zero, 1 for one, and 2 for a lost atom.
+    /// A ppvm measurement outcome: 0 for zero, 1 for one, and 2 for a lost atom.
     U32,
-    /// A qubit index that the program reads from a register table at run time.
+    /// A `u64` number, such as a qubit index that the program reads from a register table at run time.
     U64,
     /// A reference to a vihaco heap array, such as a register table.
     HeapRef,
@@ -30,8 +30,8 @@ impl Kind {
         match ty {
             SquinType::Number(ArithType::I64) => Some(Kind::I64),
             SquinType::Number(ArithType::F64) => Some(Kind::F64),
+            SquinType::Number(ArithType::U64) => Some(Kind::U64),
             SquinType::Bool => Some(Kind::Bool),
-            SquinType::MeasurementResult => Some(Kind::U32),
             _ => None,
         }
     }
@@ -56,17 +56,16 @@ pub type Local = (u32, Kind);
 
 /// Return the kind of each slot of a value of type `ty`.
 ///
-/// An `Tensor[T; N]` value has `N` slots, one for each element. A
-/// quantum value has no slot, so its list is empty.
+/// An `Array[T; N]` value of a classical type `T` has `N` slots, one for
+/// each element. A quantum value and a vector have no fixed slots, so their
+/// list is empty.
 pub(super) fn kinds(ty: SquinType) -> Vec<Kind> {
     match ty {
-        SquinType::Tensor(tensor) if let Length::Known(len) = tensor.shape.size() => {
-            Kind::of(tensor.element.ty())
-                .into_iter()
-                .cycle()
-                .take(len as usize)
-                .collect()
-        }
+        SquinType::Array(array) => Kind::of(array.element.ty())
+            .into_iter()
+            .cycle()
+            .take(array.len)
+            .collect(),
         ty => Kind::of(ty).into_iter().collect(),
     }
 }

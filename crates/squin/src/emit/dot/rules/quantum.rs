@@ -1,18 +1,17 @@
-//! Draw the qubit statements, the gates, the noise channels and the questions about a measurement result.
+//! Draw the qubit statements, the gates and the noise channels.
 
 use kirin_interpreter::dialect::Interpretable;
 
 use crate::emit::dot::{DotEmitter, DotError, EmitDot};
 use crate::ir::dialects::gate::*;
-use crate::ir::dialects::measurement::{IsLost, IsOne, IsZero};
 use crate::ir::dialects::noise::*;
 use crate::ir::dialects::qubit::{Alloc, Free, Measure, Reset};
 
 rules! {
     Alloc => |_this, emitter| emitter.node("alloc", &[]);
-    // A freed qubit ends its wire, which the picture already shows.
+    // A `free` ends the life of its qubit, which the picture already shows.
     Free => |_this, emitter| emitter.hide("free", None);
-    Measure => |_this, emitter| emitter.node("measure", &[]);
+    Measure => |this, emitter| emitter.node(&format!("measure {}", this.basis), &[]);
     Reset => |_this, emitter| emitter.node("reset", &[]);
     Pauli => |this, emitter| emitter.node(pauli(this.name), &[]);
     H => |_this, emitter| emitter.node("h", &[]);
@@ -33,9 +32,6 @@ rules! {
     PauliChannel2 => |this, emitter| emitter.node("pauli_channel2", &this.probabilities);
     QubitLeakage => |this, emitter| emitter.node("qubit_leakage", &[this.p0, this.p1]);
     CorrelatedLoss => |this, emitter| emitter.node("correlated_loss", &[this.p]);
-    IsZero => |_this, emitter| emitter.fold("is_zero", |texts| format!("{} = 0", texts[0]));
-    IsOne => |_this, emitter| emitter.fold("is_one", |texts| format!("{} = 1", texts[0]));
-    IsLost => |_this, emitter| emitter.fold("is_lost", |texts| format!("{} lost", texts[0]));
 }
 
 /// Return the keyword of the Pauli gate `name`.

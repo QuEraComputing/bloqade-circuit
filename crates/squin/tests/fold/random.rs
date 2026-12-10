@@ -15,10 +15,10 @@ impl Random {
     }
 }
 
-/// Return 40 random gates on the three wires and one `x` gate on each wire at the end.
+/// Return 40 random gates on the three qubits and one `x` gate on each qubit at the end.
 fn random_body(seed: u64) -> String {
     let mut random = Random(seed);
-    let mut wires = ["%a0".to_string(), "%b0".to_string(), "%c0".to_string()];
+    let mut qubits = ["%a0".to_string(), "%b0".to_string(), "%c0".to_string()];
     let mut lines = Vec::new();
     for step in 0..40 {
         let first = random.below(3);
@@ -27,8 +27,8 @@ fn random_body(seed: u64) -> String {
             kind @ 0..=6 => {
                 let gate = ["t", "t_dag", "s", "z", "x", "h", "rz(%x)"][kind];
                 let next = name(first);
-                lines.push(format!("{next} = {gate} {};", wires[first]));
-                wires[first] = next;
+                lines.push(format!("{next} = {gate} {};", qubits[first]));
+                qubits[first] = next;
             }
             kind => {
                 let second = (first + 1 + random.below(2)) % 3;
@@ -36,16 +36,16 @@ fn random_body(seed: u64) -> String {
                 let (control, target) = (name(first), name(second));
                 lines.push(format!(
                     "{control}, {target} = {gate} {}, {};",
-                    wires[first], wires[second]
+                    qubits[first], qubits[second]
                 ));
-                wires[first] = control;
-                wires[second] = target;
+                qubits[first] = control;
+                qubits[second] = target;
             }
         }
     }
-    for (qubit, wire) in wires.iter().enumerate() {
-        let last = ["%a", "%b", "%c"][qubit];
-        lines.push(format!("{last} = x {wire};"));
+    for (index, qubit) in qubits.iter().enumerate() {
+        let last = ["%a", "%b", "%c"][index];
+        lines.push(format!("{last} = x {qubit};"));
     }
     lines.join("\n  ")
 }

@@ -2,7 +2,7 @@
 //!
 //! The full view draws a dotted edge from the yield back to each carried
 //! port, which stands for the next run. The simple view names the loop in
-//! the box label, such as `for i in 0..3` or `repeat until m = 0`.
+//! the box label, such as `for i in 0..3` or `repeat until not m`.
 
 use kirin::prelude::*;
 use kirin_interpreter::dialect::Interpretable;

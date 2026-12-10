@@ -20,7 +20,7 @@ const COMMENT_COLUMN: usize = 32;
 /// Run the `EmitPpvm` rules over one function and collect its instructions.
 ///
 /// Kirin's `EnvStore` maps each classical SSA value to its CPU slots. The
-/// qubit pool maps each wire to the qubit index that the address analysis
+/// qubit pool maps each `Qubit` value to the qubit index that the address analysis
 /// fixes.
 pub struct PpvmEmitter<'a> {
     pub(super) program: &'a StageInfo<Squin>,

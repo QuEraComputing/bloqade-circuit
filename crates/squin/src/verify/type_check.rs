@@ -2,7 +2,9 @@
 
 use kirin::prelude::*;
 
-use crate::ir::types::{Element, Shape, SquinType, TensorType};
+use kirin_arith::ArithType;
+
+use crate::ir::types::{ArrayElement, ArrayType, SquinType};
 
 /// Give a type rule the types of the program and collect its findings.
 ///
@@ -52,7 +54,7 @@ pub trait TypeCheck {
     ///
     /// `leading` counts the edge ports before the carried ones, such as the
     /// index of a `for`. An edge port after them would receive the same
-    /// input on every run, so a wire there would have one use for each run.
+    /// input on every run, so a qubit there would have one use for each run.
     fn carries(&mut self, body: DiGraph, leading: usize, results: usize) -> bool {
         let carried = self.edge_port_count(body).saturating_sub(leading);
         if carried != results {
@@ -96,19 +98,24 @@ pub trait TypeCheck {
         }
     }
 
-    /// Return the shape of `value`, and record a violation if `value` is no register.
-    fn register(&mut self, value: impl Into<SSAValue>) -> Option<Shape> {
+    /// Return the length of the register `value`, and record a violation if `value` is no register.
+    fn register(&mut self, value: impl Into<SSAValue>) -> Option<usize> {
         let value = value.into();
         match self.ty(value) {
-            SquinType::Tensor(TensorType {
-                element: Element::Wire,
-                shape,
-            }) => Some(shape),
+            SquinType::Array(ArrayType {
+                element: ArrayElement::Scalar(_),
+                len,
+            }) => Some(len),
             _ => {
                 self.fail(value, "a register");
                 None
             }
         }
+    }
+
+    /// Require `value` to be a `u64`, because it indexes an array or a vector.
+    fn index(&mut self, value: impl Into<SSAValue>) {
+        self.exact(value, SquinType::Number(ArithType::U64));
     }
 
     /// Require each value of `sources` to fit the type of its `targets` value.

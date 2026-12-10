@@ -1,13 +1,13 @@
 //! Check that the ppvm emitter writes every kernel that the verifier accepts.
 //!
-//! The kernels are straight-line code with constant coordinates, so the
-//! address analysis knows each qubit, and each failure of the emitter is a bug.
+//! The kernels are straight-line code with constant indices, so the address
+//! analysis knows each qubit, and each failure of the emitter is a bug.
 //!
 //! The test builds many small kernels from a fixed sequence of random numbers.
 //! Some kernels break a rule on purpose. The verifier rejects a kernel that
-//! uses a spent wire again, yields one wire twice, or selects one cell twice.
-//! The verifier accepts a kernel whose update moves an outside wire into the
-//! register, so the emitter must write it.
+//! uses a spent qubit again, takes one element twice, or sets into a full
+//! element. The verifier accepts a kernel that moves an outside qubit into
+//! the register, so the emitter must write it.
 
 mod common;
 
@@ -34,30 +34,30 @@ impl Random {
 
 const SIZE: usize = 3;
 
-/// Write a kernel on a register of `SIZE` qubits and track its wires.
+/// Write a kernel on a register of `SIZE` qubits and track its qubits.
 struct Builder {
     random: Random,
     lines: Vec<String>,
     /// The number of names that the builder has made.
     names: usize,
     register: String,
-    /// The wires outside the register that no statement has consumed.
-    wires: Vec<String>,
-    /// A wire that a statement has consumed, for a second use on purpose.
+    /// The qubits outside the register that no statement has consumed.
+    qubits: Vec<String>,
+    /// A qubit that a statement has consumed, for a second use on purpose.
     spent: Option<String>,
 }
 
 impl Builder {
     fn new(seed: u64) -> Self {
         let mut lines = vec![format!("%n = constant {SIZE} -> Int;")];
-        lines.extend((0..SIZE).map(|index| format!("%i{index} = constant {index} -> Int;")));
-        lines.push(format!("%r = alloc_register %n -> {};", register_type()));
+        lines.extend((0..SIZE).map(|index| format!("%i{index} = constant {index} -> u64;")));
+        lines.push(format!("%r = alloc_register({SIZE}) -> {};", register_type()));
         Self {
             random: Random(seed),
             lines,
             names: 0,
             register: "%r".to_string(),
-            wires: Vec::new(),
+            qubits: Vec::new(),
             spent: None,
         }
     }
@@ -67,97 +67,84 @@ impl Builder {
         format!("%{prefix}{}", self.names)
     }
 
-    /// Remove a random live wire. A small share of the calls return a spent wire.
-    fn take_wire(&mut self) -> Option<String> {
+    /// Remove a random live qubit. A small share of the calls return a spent qubit.
+    fn take_qubit(&mut self) -> Option<String> {
         if self.random.chance(5) && self.spent.is_some() {
             return self.spent.clone();
         }
-        if self.wires.is_empty() {
+        if self.qubits.is_empty() {
             return None;
         }
-        let wire = self.wires.remove(self.random.below(self.wires.len()));
-        self.spent = Some(wire.clone());
-        Some(wire)
+        let qubit = self.qubits.remove(self.random.below(self.qubits.len()));
+        self.spent = Some(qubit.clone());
+        Some(qubit)
     }
 
     fn alloc(&mut self) {
-        let wire = self.name("w");
-        self.lines.push(format!("{wire} = alloc;"));
-        self.wires.push(wire);
+        let qubit = self.name("w");
+        self.lines.push(format!("{qubit} = alloc;"));
+        self.qubits.push(qubit);
     }
 
     fn gate(&mut self) {
-        let Some(wire) = self.take_wire() else { return };
+        let Some(qubit) = self.take_qubit() else { return };
         let next = self.name("w");
-        self.lines.push(format!("{next} = h {wire};"));
-        self.wires.push(next);
+        self.lines.push(format!("{next} = h {qubit};"));
+        self.qubits.push(next);
     }
 
-    /// Update one or two random cells, with an outside wire as an extra input half of the time.
+    /// Take one or two random elements out of the register, with an outside qubit half of the time, and set qubits back.
     ///
-    /// The body puts `h` on some of its wires and yields them in a random
-    /// order, so an outside wire can move into the register. A small share
-    /// of the bodies yield one wire twice.
+    /// The step puts `h` on some of the qubits and sets them back in a random
+    /// order, so an outside qubit can move into the register. A small share
+    /// of the steps take one element twice or set into a full element.
     fn update(&mut self) {
-        let cells: Vec<String> = (0..1 + self.random.below(2))
-            .map(|_| format!("(%i{})", self.random.below(SIZE)))
+        let mut cells: Vec<usize> = (0..1 + self.random.below(2))
+            .map(|_| self.random.below(SIZE))
             .collect();
-        let extra = match self.random.chance(50) {
-            true => self.take_wire(),
-            false => None,
-        };
-        let count = cells.len() + usize::from(extra.is_some());
-        let ports: Vec<String> = (0..count).map(|_| self.name("p")).collect();
-        let mut body = Vec::new();
-        let mut values = Vec::new();
-        for port in &ports {
-            match self.random.chance(50) {
-                true => {
-                    let next = self.name("p");
-                    body.push(format!("{next} = h {port};"));
-                    values.push(next);
-                }
-                false => values.push(port.clone()),
+        let mut values: Vec<String> = Vec::new();
+        for cell in &cells {
+            let (hole, qubit) = (self.name("r"), self.name("w"));
+            self.lines.push(format!(
+                "{hole}, {qubit} = array.take({}, %i{cell}):{ty} -> {ty}, Qubit;",
+                self.register,
+                ty = register_type(),
+            ));
+            self.register = hole;
+            values.push(qubit);
+        }
+        if self.random.chance(50)
+            && let Some(outside) = self.take_qubit()
+        {
+            values.push(outside);
+        }
+        for value in &mut values {
+            if self.random.chance(50) {
+                let next = self.name("w");
+                self.lines.push(format!("{next} = h {value};"));
+                *value = next;
             }
         }
-        let mut yields = Vec::new();
-        while !values.is_empty() {
-            yields.push(values.remove(self.random.below(values.len())));
-        }
         if self.random.chance(5) {
-            yields[0] = yields[count - 1].clone();
+            cells[0] = (cells[0] + 1) % SIZE;
         }
-        let types: Vec<String> = ports.iter().map(|port| format!("{port}: Wire")).collect();
-        let (register, wire) = (self.name("r"), self.name("w"));
-        let (results, inputs, tail) = match &extra {
-            Some(input) => (
-                format!("{register}, {wire}"),
-                format!(" ({input})"),
-                ", Wire",
-            ),
-            None => (register.clone(), String::new(), ""),
-        };
-        let graph = self.name("b");
-        self.lines.push(format!(
-            "{results} = tensor.update {} [{}]{inputs} do digraph ^{}({}) {{\n{}\nyield {};\n}} -> {}{tail};",
-            self.register,
-            cells.join(", "),
-            &graph[1..],
-            types.join(", "),
-            body.join("\n"),
-            yields.join(", "),
-            register_type(),
-        ));
-        self.register = register;
-        if extra.is_some() {
-            self.wires.push(wire);
+        for cell in cells {
+            let value = values.remove(self.random.below(values.len()));
+            let register = self.name("r");
+            self.lines.push(format!(
+                "{register} = array.set({}, %i{cell}, {value}):{ty} -> {ty};",
+                self.register,
+                ty = register_type(),
+            ));
+            self.register = register;
         }
+        self.qubits.extend(values);
     }
 
-    /// Finish the kernel: free every outside wire and the register.
+    /// Finish the kernel: free every outside qubit and the register.
     fn finish(mut self) -> String {
-        for wire in std::mem::take(&mut self.wires) {
-            self.lines.push(format!("free {wire};"));
+        for qubit in std::mem::take(&mut self.qubits) {
+            self.lines.push(format!("free {qubit};"));
         }
         self.lines.push(format!("free_register {};", self.register));
         self.lines.push("yield %n;".to_string());
@@ -170,7 +157,7 @@ impl Builder {
 }
 
 fn register_type() -> String {
-    format!("Tensor[Wire; {SIZE}]")
+    format!("Array[Qubit; {SIZE}]")
 }
 
 /// Return the text of the kernel that the seed selects.

@@ -1,25 +1,25 @@
 stage @kernel fn @main() -> Int;
 
+// Inject the rotation rz(0.25) into the data qubit through an ancilla.
+// If the ancilla reads 1, the data qubit got rz(-0.25), so the loop tries again with twice the angle.
+// The loop stops when the ancilla reads 0.
 specialize @kernel fn @main() -> Int digraph ^main() {
   %zero = constant 0 -> Int;
   %theta = constant 0.25 -> Float;
   %d0 = alloc;
   %d1 = h %d0;
-  %d2, %t1 = while (%d1, %theta) do digraph ^inject(%d: Wire, %t: Float) {
+  %d2, %t1 = while (%d1, %theta) do digraph ^inject(%d: Qubit, %t: Float) {
     %anc = alloc;
     %a1 = h %anc;
     %a2 = rz(%t) %a1;
     %d3, %a3 = cx %d, %a2;
-    %a4, %m = measure %a3;
-    free %a4;
-    %done = is_zero %m;
+    %m = measure Z %a3;
+    %done = not %m -> Bool;
     %two = constant 2.0 -> Float;
     %t2 = mul %t, %two -> Float;
     yield %done, %d3, %t2;
-  } -> Wire, Float;
+  } -> Qubit, Float;
   %d4 = s_dag %d2;
-  %d5 = h %d4;
-  %d6, %md = measure %d5;
-  free %d6;
+  %md = measure X %d4;
   yield %zero;
 }

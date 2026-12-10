@@ -7,12 +7,12 @@ fn an_if_with_an_unknown_condition_keeps_a_qubit_that_both_arms_yield() {
     let pipeline = program(
         "%c: Bool",
         "%a0 = alloc;
-         %a1 = if %c (%a0) then digraph ^then(%t: Wire) {
+         %a1 = if %c (%a0) then digraph ^then(%t: Qubit) {
            %flipped = x %t;
            yield %flipped;
-         } else digraph ^else(%e: Wire) {
+         } else digraph ^else(%e: Qubit) {
            yield %e;
-         } -> Wire;
+         } -> Qubit;
          free %a1;
          %n = constant 0 -> Int;",
     );
@@ -27,17 +27,17 @@ fn an_if_with_an_unknown_condition_keeps_a_qubit_that_both_arms_yield() {
 fn a_cell_at_a_loop_index_has_no_fixed_qubit() {
     let pipeline = program(
         "",
-        "%n = constant 3 -> Int;
-         %zero = constant 0 -> Int;
-         %one = constant 1 -> Int;
-         %r0 = alloc_register %n -> Tensor[Wire; 3];
-         %r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
-           %r2 = tensor.update %r [(%k)] do digraph ^cell(%a0: Wire) {
-             %a1 = h %a0;
-             yield %a1;
-           } -> Tensor[Wire; 3];
+        "%n = constant 0 -> Int;
+         %end = constant 3 -> u64;
+         %zero = constant 0 -> u64;
+         %one = constant 1 -> u64;
+         %r0 = alloc_register(3) -> Array[Qubit; 3];
+         %r3 = for %zero..%end step %one (%r0) do digraph ^body(%k: u64, %r: Array[Qubit; 3]) {
+           %r2_hole, %a0 = array.take(%r, %k):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+           %a1 = h %a0;
+           %r2 = array.set(%r2_hole, %k, %a1):Array[Qubit; 3] -> Array[Qubit; 3];
            yield %r2;
-         } -> Tensor[Wire; 3];
+         } -> Array[Qubit; 3];
          free_register %r3;",
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();

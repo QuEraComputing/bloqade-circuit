@@ -9,16 +9,16 @@ use crate::ir::dialects::noise::*;
 use crate::ir::traits::Threads;
 use crate::ir::types::SquinType;
 
-/// Require each probability of a channel to be an `f64` and each wire to be a `Wire`.
+/// Require each probability of a channel to be an `f64` and each qubit to be a `Qubit`.
 macro_rules! typed {
     ($($name:ident($($probability:ident),+);)+) => {
         $(impl Typed for $name {
             fn check<C: TypeCheck>(&self, typing: &mut C) {
                 let probabilities: &[SSAValue] = &[$(self.$probability),+];
                 typing.each(probabilities.iter().copied(), SquinType::Number(ArithType::F64));
-                for (wire, wire_out) in self.threads() {
-                    typing.expect(wire, SquinType::Wire);
-                    typing.expect(wire_out, SquinType::Wire);
+                for (qubit, qubit_out) in self.threads() {
+                    typing.expect(qubit, SquinType::Qubit);
+                    typing.expect(qubit_out, SquinType::Qubit);
                 }
             }
         })+
@@ -37,29 +37,29 @@ delegate!(NoiseOp {
     CorrelatedLoss,
 });
 
-/// Require 15 `f64` probabilities and two wires.
+/// Require 15 `f64` probabilities and two qubits.
 impl Typed for PauliChannel2 {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         typing.arity(15, self.probabilities.len());
         let float = SquinType::Number(ArithType::F64);
         typing.each(self.probabilities.iter().copied(), float);
-        wires(self, typing);
+        qubits(self, typing);
     }
 }
 
-/// Require an `f64` probability and one output wire for each input wire.
+/// Require an `f64` probability and one output qubit for each input qubit.
 impl Typed for CorrelatedLoss {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         typing.expect(self.p, SquinType::Number(ArithType::F64));
-        typing.arity(self.wires.len(), self.wires_out.len());
-        wires(self, typing);
+        typing.arity(self.qubits.len(), self.qubits_out.len());
+        qubits(self, typing);
     }
 }
 
-/// Require each linear operand of `channel` and its result to be a `Wire`.
-fn wires<C: TypeCheck>(channel: &impl Threads, typing: &mut C) {
-    for (wire, wire_out) in channel.threads() {
-        typing.expect(wire, SquinType::Wire);
-        typing.expect(wire_out, SquinType::Wire);
+/// Require each linear operand of `channel` and its result to be a `Qubit`.
+fn qubits<C: TypeCheck>(channel: &impl Threads, typing: &mut C) {
+    for (qubit, qubit_out) in channel.threads() {
+        typing.expect(qubit, SquinType::Qubit);
+        typing.expect(qubit_out, SquinType::Qubit);
     }
 }

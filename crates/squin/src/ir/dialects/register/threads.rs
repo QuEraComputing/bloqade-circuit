@@ -6,15 +6,9 @@ use super::*;
 use crate::ir::macros::no_threads;
 use crate::ir::traits::{Pairs, Threads};
 
-no_threads!(AllocRegister, FreeRegister, Pack, Split, Join);
+no_threads!(AllocRegister, FreeRegister, Pack, Split, Join, MeasureRegister);
 
 impl Threads for LengthOf {
-    fn threads(&self) -> Pairs {
-        smallvec![(self.register, self.register_out)]
-    }
-}
-
-impl Threads for MeasureRegister {
     fn threads(&self) -> Pairs {
         smallvec![(self.register, self.register_out)]
     }

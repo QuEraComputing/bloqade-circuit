@@ -12,17 +12,17 @@
 //! engine is symbolic: it names the CPU slots that hold a classical value.
 //!
 //! The emitter verifies the stage and runs the address analysis, which fixes
-//! the qubit index of most wires. The cell wire of a `tensor.update` at
-//! coordinates known only at run time gets its qubit index from a register
-//! table at run time. A rule that owns a body walks that body once and writes labels and
-//! branches around it, so a loop body appears once in the program.
+//! the qubit index of most `Qubit` values. The result of an `array.take` at an
+//! index known only at run time gets its qubit index from a register table at
+//! run time. A rule that owns a body walks that body once and writes labels
+//! and branches around it, so a loop body appears once in the program.
 //!
 //! ppvm records the outcomes in the order that the program measures. The
 //! emitter walks each graph with `query::graph_order`, so two measurements
 //! that share no value keep their order in the graph's node list. For a
 //! parsed program, that is the text order. `rewrite::inline` adds the nodes
 //! of a callee at the end of the node list, so after inlining, read each
-//! outcome through its `MeasurementResult` value.
+//! outcome through its `Bool` result value.
 
 mod engine;
 mod error;

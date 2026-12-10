@@ -15,7 +15,7 @@ impl PpvmEmitter<'_> {
     /// Run the arm that `condition` selects, and store its yields in the slots of `results`.
     ///
     /// Port `k` of an arm shares the slots of `inputs[k]`, because no node of
-    /// the arm can change an input. A wire result whose qubit the analysis
+    /// the arm can change an input. A `Qubit` result whose qubit the analysis
     /// does not know gets a `u64` slot, and each arm stores the qubit index of
     /// its yield there. If the address analysis knows the condition, the
     /// program holds only the arm that runs, because the analysis skips the other arm.
@@ -103,17 +103,19 @@ impl PpvmEmitter<'_> {
         let index_slots = self.carried(&[*index], &[start])?;
         let slots = self.carried(rest, inputs)?;
         let (head, run, done) = (self.label(), self.label(), self.label());
+        // The index is an `i64` or a `u64`, and the bounds have the same kind.
+        let kind = self.kind(*index)?;
         // A step of 0 or less runs the body zero times. A known positive step needs no check.
         if !matches!(self.addresses.of(step), Address::Int(1..)) {
-            self.line("cpu::cpu.const i64, 0".to_string());
+            self.line(format!("cpu::cpu.const {kind}, 0"));
             self.load(step)?;
-            self.line("cpu::cpu.lt i64".to_string());
+            self.line(format!("cpu::cpu.lt {kind}"));
             self.line(format!("cpu::cpu.cond_br {head}, {done}"));
         }
         self.line(format!("cpu::cpu.label {head}"));
         self.load(*index)?;
         self.load(end)?;
-        self.line("cpu::cpu.lt i64".to_string());
+        self.line(format!("cpu::cpu.lt {kind}"));
         self.line(format!("cpu::cpu.cond_br {run}, {done}"));
         self.line(format!("cpu::cpu.label {run}"));
         self.in_loop(|emitter| emitter.graph(body))?;
@@ -121,7 +123,7 @@ impl PpvmEmitter<'_> {
         self.copy(&yields, &slots[..yields.len()])?;
         self.load(*index)?;
         self.load(step)?;
-        self.line("cpu::cpu.add i64".to_string());
+        self.line(format!("cpu::cpu.add {kind}"));
         self.store_into(&index_slots[0]);
         self.line(format!("cpu::cpu.br {head}"));
         self.line(format!("cpu::cpu.label {done}"));
@@ -130,7 +132,7 @@ impl PpvmEmitter<'_> {
 
     /// Give each of `ports` new slots and copy the value at its position in `inputs` there.
     ///
-    /// A wire port whose qubit the analysis does not know gets a `u64` slot,
+    /// A `Qubit` port whose qubit the analysis does not know gets a `u64` slot,
     /// so the loop carries its qubit index like a classical value.
     fn carried(
         &mut self,

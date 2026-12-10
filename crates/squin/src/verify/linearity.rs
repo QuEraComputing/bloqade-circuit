@@ -1,4 +1,4 @@
-//! Check that each graph uses each of its wires and registers exactly once.
+//! Check that each graph uses each of its qubits and registers exactly once.
 
 use std::collections::HashMap;
 

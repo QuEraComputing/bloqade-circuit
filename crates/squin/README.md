@@ -1,11 +1,11 @@
 # Squin
 
-This crate defines squin as a Kirin Rust language with linear wires and registers.
+This crate defines squin as a Kirin Rust language with linear qubits and registers.
 
-A `Wire` names one qubit at one point in the program.
-Each statement consumes its input wires and returns their next values.
-A register is a tensor of wires, such as `Tensor[Wire; N]`.
-`tensor.update` is the one way to reach an element of a register: it runs a graph on the selected elements and writes each yield back.
+A `Qubit` value names one qubit at one point in the program.
+Each statement consumes its `Qubit` operands and returns their next values.
+A register is an array of qubits, such as `Array[Qubit; 3]`.
+`array.take` moves one qubit out of a register and leaves a hole, and `array.set` moves a qubit back into the hole.
 
 Every body is a dataflow graph, Kirin's `DiGraph`.
 A kernel is one graph, and its yield is the return value.
@@ -17,15 +17,13 @@ stage @kernel fn @main() -> Int;
 specialize @kernel fn @main() -> Int digraph ^main() {
   %a0 = alloc;
   %a1 = h %a0;
-  %a2, %m = measure %a1;
-  free %a2;
+  %m = measure Z %a1;
   %n = constant 0 -> Int;
   yield %n;
 }
 ```
 
-`measure` returns the next value of its wire and a `MeasurementResult`.
-The wire orders the measurements of one qubit.
+`measure Z` and `measure X` read a qubit in the Z or the X basis. A measurement consumes the qubit and returns a `Bool`, which is true for the outcome one.
 Two measurements of different qubits have no fixed order, so code reads each outcome by its result value.
 
 `if`, `for` and `while` each own graphs.
@@ -34,58 +32,61 @@ Kirin lists the edge ports of a graph first and its capture ports after them.
 An edge port carries a linear value or a value that a loop changes, and a capture carries a classical value that stays the same in every run.
 
 ```text
-%b3 = if %one (%b2) then digraph ^fix(%q: Wire) {
+%b3 = if %one (%b2) then digraph ^fix(%q: Qubit) {
   %q1 = x %q;
   yield %q1;
-} else digraph ^keep(%q: Wire) {
+} else digraph ^keep(%q: Qubit) {
   yield %q;
-} -> Wire;
-%r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: Int, %r: Tensor[Wire; 3]) {
-  %r2 = tensor.update %r [(%k)] do digraph ^cell(%a0: Wire) {
-    %a1 = h %a0;
-    yield %a1;
-  } -> Tensor[Wire; 3];
+} -> Qubit;
+%r3 = for %zero..%n step %one (%r0) do digraph ^body(%k: u64, %r: Array[Qubit; 3]) {
+  %r1, %a0 = array.take(%r, %k):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+  %a1 = h %a0;
+  %r2 = array.set(%r1, %k, %a1):Array[Qubit; 3] -> Array[Qubit; 3];
   yield %r2;
-} -> Tensor[Wire; 3];
-%d2 = while (%d1, %theta) do digraph ^attempt(%d: Wire) capture(%t: Float) {
+} -> Array[Qubit; 3];
+%d2 = while (%d1, %theta) do digraph ^attempt(%d: Qubit) capture(%t: Float) {
   %anc = alloc;
   %a1 = h %anc;
   %a2 = rz(%t) %a1;
   %d3, %a3 = cx %d, %a2;
-  %a4, %m = measure %a3;
-  free %a4;
-  %done = is_zero %m;
+  %m = measure Z %a3;
+  %done = not %m -> Bool;
   yield %done, %d3;
-} -> Wire;
+} -> Qubit;
 ```
 
-Port 0 of a `for` graph receives the index.
+Port 0 of a `for` graph receives the index. The bounds and the index are all `Int` or all `u64`. A loop whose index reads an array uses `u64`.
 A `while` runs its graph at least once, and the first yield is the stop flag.
 
-A measurement of a neutral atom ends in one of three ways: the qubit is zero, the qubit is one, or the atom is lost.
-`measure` returns a `MeasurementResult`, and `measure_register` returns an `Tensor[MeasurementResult; N]`.
-`is_zero`, `is_one` and `is_lost` read a result as a `Bool`.
-An `if` and a `while` take a `Bool` only, so each program states what a lost atom means.
+`measure` returns a `Bool`, and `measure_register` consumes the register and returns an `Array[Bool; N]`.
+A lost atom reads as `false`. The IR has no loss outcome, and only the ppvm measurement record shows a loss.
 Kirin's `kirin-bitwise` dialect gives `and`, `or`, `xor` and `not` on `Bool` and `Int`, and `shl` and `shr` on `Int`.
 
-A `Tensor[T; 2, 3]` holds two rows of three elements of type `T`. The last axis varies fastest. An axis can have unknown length, written `?`.
+## Arrays and vectors
 
-A tensor of numbers, Boolean values or measurement results supports repeated reads. `tensor.new` takes its elements in row-major order. `tensor.get` and `tensor.set` take a flat index. `tensor.len` returns the total number of elements. A wire tensor uses `pack` or `alloc_register` for construction and `tensor.update` for element access. Measuring the whole tensor preserves its shape.
+The array and vector dialects follow the dialects of bloqade-qec. Each statement is pure and names its type after a colon, as in `array.get(%bits, %i):Array[Bool; 3] -> Bool`.
 
-`tensor.update` runs a nested graph on selected elements of a tensor. Write one coordinate tuple per cell, such as `[(%row0, %col2), (%row1, %col0)]`. The tensor type supplies the dimensions. Each graph port receives one selected element in tuple order. Each yield replaces that cell in the result. Extra operands in parentheses after the cells become the edge ports after the cell ports, so a body can use an outside wire such as an ancilla. Each yield after the cell yields becomes an extra result after the tensor result: `%r1, %anc1 = tensor.update %r [(%i)] (%anc) do ... -> Tensor[Wire; 3], Wire;`. Coordinates must fit their axes and select distinct cells. One update can select cells from several tensors, such as `%a1, %b1 = tensor.update %a [(%i)], %b [(%j)] do ... -> Tensor[Wire; 4], Tensor[Wire; 4];`. The ports take the cells of the first tensor, then the cells of the next tensor, then the extra inputs, and the yields follow the same order. Each tensor has one result, in order, before the extra results. A tensor appears at most once in one update. An update of two or more cells of one wire tensor needs constant coordinates, because the compiler cannot prove that two run-time cells differ. An update that selects one cell in total can use run-time coordinates, such as a loop index. ppvm then reads the qubit index of the cell from a register table, and the body must yield that qubit back to the cell. The Bell circuit in `tests/kernels/grid_pair.kirin` selects cells `(0, 2)` and `(1, 0)` from a two by three tensor.
+- `Array[T; n]` holds `n` elements of type `T`. The type fixes the length `n`.
+- An index is a `u64`, such as `%zero = constant 0 -> u64;`. The parser reads an integer literal as an `Int`, and the verifier accepts a nonnegative literal for a `u64` constant.
+- `alloc_register(n)` allocates `n` qubits, and `split(k)` divides a register before element `k`. Both take the number as an attribute.
+- `array.splat`, `array.get`, `array.set` and `array.and` build and read arrays of classical values. `array.get` copies an element.
+- `array.take` moves a qubit out of an `Array[Qubit; n]`. It returns the array with a hole at the index and the qubit. `array.set` fills a hole with a qubit.
+- `Vector[T]` holds classical values, and only the run time knows its length. `vector.new`, `vector.get`, `vector.set`, `vector.len` and `vector.to_mask` work on it.
 
-The example in [tensor.kirin](tests/kernels/tensor.kirin) flips the wire at row 1, column 0 through a one-cell update.
+```text
+%r1, %a = array.take(%r0, %zero):Array[Qubit; 2] -> Array[Qubit; 2], Qubit;
+%a1 = h %a;
+%r2 = array.set(%r1, %zero, %a1):Array[Qubit; 2] -> Array[Qubit; 2];
+```
 
-`tensor.offset (2, 3) (%row, %column)` converts coordinates to a flat index, which `tensor.get` and `tensor.set` read on a classical tensor. The instruction takes one integer per axis and requires known axis lengths. An out-of-bounds coordinate gives the element count, which lies past the last valid index.
-
-Rust builders use `TensorType<T>` for the shape and element type. Squin uses `Element` for its scalar elements. A wire tensor is linear, so each graph must consume it once.
+The verifier follows the holes of each register in one graph. It rejects a take from a hole, a set into a full element, and any other use of a register with a hole, such as `measure_register` or a yield. An index that only the run time knows makes the holes unknown after a set, and the verifier then checks nothing more on that register. ppvm reads the qubit of a take at a run-time index from a register table, so the set at that index must put back the same qubit.
 
 The gates are `x`, `y`, `z`, `h`, `s`, `s_dag`, `t`, `t_dag`, `sqrt_x`, `sqrt_x_dag`, `sqrt_y`, `sqrt_y_dag`, `rx`, `ry`, `rz`, `u3`, `phased_xz`, `cx`, `cy`, `cz`, `swap` and `ccz`.
 Angles are in turns, so an angle of 0.5 is a rotation by pi.
 
 ## Noise
 
-The noise dialect adds random errors that act on wires like gates. Each probability is an `f64` from 0 to 1.
+The noise dialect adds random errors that act on qubits like gates. Each probability is an `f64` from 0 to 1.
 
 ```text
 %q1 = depolarize(%p) %q0;
@@ -94,7 +95,7 @@ The noise dialect adds random errors that act on wires like gates. Each probabil
 %q3 = qubit_loss(%p) %q2;
 %a2, %b2 = pauli_channel2(%ix, %iy, ..., %zz) %a1, %b1;
 %q4 = qubit_leakage(%p0, %p1) %q3;
-%a3, %b3 = correlated_loss(%p) %a2, %b2 -> Wire, Wire;
+%a3, %b3 = correlated_loss(%p) %a2, %b2 -> Qubit, Qubit;
 ```
 
 `rewrite::passes::add_noise(&mut program, stage, NoiseModel { one_qubit, two_qubit })` adds `depolarize2` after each two-qubit gate and `depolarize` on each qubit of every other gate.
@@ -106,21 +107,20 @@ ppvm has no correlated loss of three or more atoms, so the emitter rejects it.
 A kernel can return several values.
 Its signature names them as a tuple, and its graph yields one value for each element.
 A `call.named` requires one live specialization of its callee in the same stage. The call has one result for each return element.
-No value has a tuple type, so each wire of a call stays its own linear value.
+No value has a tuple type, so each qubit of a call stays its own linear value.
 
 ```text
-stage @kernel fn @prepare(Wire) -> (Wire, MeasurementResult);
+stage @kernel fn @prepare(Qubit) -> (Qubit, Bool);
 
-specialize @kernel fn @prepare(Wire) -> (Wire, MeasurementResult) digraph ^prepare(%q: Wire) {
+specialize @kernel fn @prepare(Qubit) -> (Qubit, Bool) digraph ^prepare(%q: Qubit) {
   %a = alloc;
   %q1 = h %q;
   %q2, %a1 = cx %q1, %a;
-  %a2, %m = measure %a1;
-  free %a2;
+  %m = measure Z %a1;
   yield %q2, %m;
 }
 
-%q1, %m1 = call.named @prepare(%q0) -> Wire, MeasurementResult;
+%q1, %m1 = call.named @prepare(%q0) -> Qubit, Bool;
 ```
 
 `verify::calls(&program, "kernel")` checks each call against the signature of its callee and rejects a kernel that reaches itself through its calls.
@@ -147,20 +147,24 @@ squin::rewrite::passes::optimize(&mut program, stage)?;
 let ppvm = squin::emit::ppvm::emit(&program, "kernel", "main")?;
 ```
 
-## Rust examples
+## Examples
 
-- `bell` parses, verifies, optimizes and emits the Bell circuit as ppvm text.
-- `build_bell` builds a Bell kernel through the generated statement constructors.
-- `noisy_grover` adds depolarizing noise to the Grover search for six probabilities and prints how often ppvm still finds the item: `noisy_grover [SHOTS]` with the `ppvm` feature.
-- `grover` runs a three-qubit Grover search with `ccz` on ppvm and prints the outcome counts: `grover [SHOTS]` with the `ppvm` feature.
-- `emit` verifies a `.kirin` file and writes ppvm text, an SVG picture, or both: `emit FILE [--sst OUT.sst] [--svg OUT.svg] [--full] [--inline]`.
-- `passes` runs one rewrite pass and counts the nodes of each graph.
-- `tour` shows, verifies, optimizes and emits the kernels in `demo/`.
-- `types` shows the type lattice and the constant types.
-- `verify_invalid` reads the report of the verifier for a wire with two uses.
+- [bell.kirin](examples/bell.kirin) takes two qubits out of a register, entangles them with `h` and `cx`, and sets them back.
+- [grover.kirin](examples/grover.kirin) searches three qubits for the item 101 with a `for` loop and `ccz`.
+- [rz_injection.kirin](examples/rz_injection.kirin) repeats a measured rotation in a `while` loop until the ancilla reads 0.
+- `ppvm` prints the ppvm text of a kernel. With the `ppvm` feature and a shot count, it runs the kernel and counts the outcomes.
+- `dot` prints the Graphviz text of a kernel. With `--full`, it shows every statement, port and yield.
 
 ```sh
-nix develop -c cargo run -p squin --example bell
+nix develop -c cargo run -q -p squin --example ppvm -- crates/squin/examples/bell.kirin
+```
+
+```sh
+nix develop -c cargo run -q -p squin --features ppvm --example ppvm -- crates/squin/examples/grover.kirin 1000
+```
+
+```sh
+nix develop -c cargo run -q -p squin --example dot -- crates/squin/examples/rz_injection.kirin | nix shell nixpkgs#graphviz -c dot -Tsvg -o rz.svg
 ```
 
 ## Modules
@@ -178,13 +182,13 @@ src/
   ir/
     types/         SquinType, Element, Length, Scalar and their text form
     traits.rs      Threads, which follows a qubit through a statement
-    dialects/      kernel.rs, control.rs, qubit.rs, register/, gate/, measurement.rs, tensor/
+    dialects/      kernel.rs, control.rs, qubit.rs, register/, gate/, array.rs, vector.rs
     language.rs    the Squin language and its statement questions
     stage.rs       SquinStage and Program
     query.rs       questions about the kernels, graphs and names of a stage
   verify/
     typing/        Typed and the type rules: one file per dialect
-    scope.rs  linearity.rs
+    scope.rs  linearity.rs  holes.rs
   rewrite/
     rules/         the cancel and merge rules as Kirin #[rewrite_rule] patterns
     passes/        cancel_gates, merge_rotations, simplify, fold_phases, optimize
@@ -215,12 +219,12 @@ Kirin's own dialects supply the rules for constants, arithmetic, comparisons and
 The engine enters a kernel graph through its call.
 An `if` pushes a `BranchFrame`, a `for` pushes a `CountedFrame`, and a `while` pushes a `WhileFrame`, and each frame runs graph frames.
 The `CountedFrame` joins the entry facts of each new run into the entry facts of the runs before, until they stop changing.
-The index is a constant on the first run and `Top` after it, so the cell of an update at the loop index has no fixed qubit.
+The index is a constant on the first run and `Top` after it, so a take at the loop index has no fixed qubit.
 
-`analysis::address` finds the qubit that each wire carries.
+`analysis::address` finds the qubit that each `Qubit` value names.
 `address::analyze(&program, "kernel", "main")` returns an `Addresses` value, and `addresses.of(value)` returns the fact of one SSA value.
 A qubit is named by the statement that allocates it and its position there, so a rerun of the statement gives the same name.
-A `tensor.update` gives each port the qubit of its cell and puts the qubit of each yield back at that cell, so a yield in another order moves the qubits. At coordinates known only at run time, ppvm rejects a body that yields another wire to its cell.
+An `array.take` gives its result the qubit of the element, and an `array.set` puts its qubit at the element, so sets in another order move the qubits. At an index known only at run time, ppvm rejects a set that puts back another qubit.
 
 ## Emission
 
@@ -233,24 +237,20 @@ A rule that owns a graph walks that graph once, so a loop graph appears once in 
 ppvm runs programs on vihaco, a stack machine with a `cpu` component and a `circuit` component.
 A gate pushes its qubit indices, then its angles, and runs one `circuit::circuit` instruction.
 A squin angle is in turns and ppvm reads radians, so the emitter multiplies each angle by `tau` before the rotation.
-`measure` stores its outcome in a local slot as a `u32`: 0 for zero, 1 for one and 2 for a lost atom.
+ppvm records each outcome as a `u32`: 0 for zero, 1 for one and 2 for a lost atom. `measure` compares the outcome with 1 and stores the `bool` in a local slot, and it frees the qubit. An X measurement writes `h` before the measurement.
 An `if`, a `for` and a `while` become CPU labels and branches, so a program can branch on a measurement and loop until success.
 ppvm has no `cy`, so the emitter writes `s_adj`, `cnot` and `s` on the target.
 An allocation in a loop resets its qubit, because the index holds the state of the previous run.
-A one-cell `tensor.update` at coordinates known only at run time, such as a loop index, reads the qubit index of its cell from a register table.
+An `array.take` at an index known only at run time, such as a loop index, reads the qubit index from a register table.
 Each statement marks its first instruction with a `//` comment that shows the statement on one line, with nested graphs as `{...}`.
 With the cargo feature `ppvm`, `emit::ppvm::bytecode` turns the text into `.ssb` bytecode through ppvm's own encoder.
 
 `emit::dot::emit` draws a kernel as a Graphviz `digraph`, with one nested box for each nested graph.
 `View::Simple` draws the gates, the allocations, the measurements and the boxes.
-It folds constants and classical expressions into the labels, such as `rz(0.25)` and `if m = 1`, and it shows an updated element as `h r[i]`.
+It folds constants and classical expressions into the labels, such as `rz(0.25)` and `if m = 1`, and it shows a taken element as `h r[i]`.
 `View::Full` draws every statement, port and yield, and it labels each edge with the SSA name of its value.
-A wire is blue, a register is purple, and a classical value is gray.
+A `Qubit` value is blue, a register is purple, and a classical value is gray.
 The emitter skips the verifier, so it also draws a program that breaks a rule.
-
-```sh
-nix shell nixpkgs#graphviz -c nix develop -c cargo run -q -p squin --example emit -- crates/squin/examples/rz_injection.kirin --svg rz.svg --sst rz.sst
-```
 
 ## Statement traits
 
@@ -266,7 +266,7 @@ The format starts with the name, so the text of every gate stays its keyword.
 
 1. Read `src/ir/language.rs` to see the dialects that the language combines.
 2. Read `src/ir/dialects/qubit.rs`, then `src/verify/typing/qubit.rs` and `src/analysis/semantics/qubit.rs`, to follow one dialect through the layers.
-3. Read `src/rewrite/rules/cancel.rs` to see how a Kirin rewrite pattern reconnects wires. Kirin's `RewriteDriver` then erases the gates that nothing reads.
+3. Read `src/rewrite/rules/cancel.rs` to see how a Kirin rewrite pattern reconnects qubits. Kirin's `RewriteDriver` then erases the gates that nothing reads.
 4. Read `src/rewrite/inline/mod.rs` to see how a pass rebuilds a kernel graph.
 5. Read `src/analysis/address/mod.rs` and `src/emit/ppvm/rules/qubit.rs` to follow a program from facts to a ppvm program.
 
@@ -275,13 +275,14 @@ The format starts with the name, so the text of every gate stays its keyword.
 `verify` reports each `Violation` with its `Rule`. Each rule reads one graph at a time.
 
 - `Scope`: a graph reads only its ports, its captures and the results of its own nodes, and its nodes read each other in no cycle. The verifier checks this rule before the others.
-- `Type`: each operand and result has the type that its statement needs. An update of two or more wire cells needs constant coordinates. A loop has one result for each edge port that its graph carries.
-- `SingleUse`: each wire and register of a graph has exactly one use in that graph.
+- `Type`: each operand and result has the type that its statement needs. A constant index lies within its array. A loop has one result for each edge port that its graph carries.
+- `SingleUse`: each qubit and register of a graph has exactly one use in that graph.
 - `Capture`: a capture holds a classical value, and the kernel graph has no capture.
+- `Hole`: an `array.take` reads a full element, an `array.set` fills a hole, and every other statement and yield reads a register with no hole.
 - `Call`: `verify::calls` reports recursion and calls whose name identifies zero or several live kernel specializations. It reports a wrong argument or result as `Type` or `Arity`.
 
-The verifier checks linear values only by their use count.
-It does not follow a qubit through a loop or a register.
+The verifier checks linear values by their use count and the holes of each register.
+It does not follow a qubit through a loop.
 Float literals must have finite values.
 
 ## Build

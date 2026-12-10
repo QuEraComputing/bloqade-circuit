@@ -1,4 +1,4 @@
-//! Draw Kirin's constants, arithmetic, comparisons and bitwise statements, and the tensor statements.
+//! Draw Kirin's constants, arithmetic, comparisons and bitwise statements.
 //!
 //! The simple view folds each of them into an expression, such as `n - 1`,
 //! that the labels of the statements that read the result show.
@@ -10,7 +10,6 @@ use kirin_constant::Constant;
 use kirin_interpreter::dialect::Interpretable;
 
 use crate::emit::dot::{DotEmitter, DotError, EmitDot};
-use crate::ir::dialects::tensor::{Get, Len, New, Offset, Set};
 use crate::ir::types::{Scalar, SquinType};
 
 impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for Constant<Scalar, SquinType> {
@@ -77,44 +76,6 @@ impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for Bitwise<SquinType> {
             Bitwise::Shr { .. } => infix(emitter, "shr", ">>"),
             _ => emitter.node("bitwise", &[]),
         }
-        Ok(())
-    }
-}
-
-impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for New {
-    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
-        emitter.fold("tensor.new", |texts| format!("[{}]", texts.join(", ")));
-        Ok(())
-    }
-}
-
-impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for Get {
-    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
-        emitter.fold("tensor.get", |texts| format!("{}[{}]", texts[0], texts[1]));
-        Ok(())
-    }
-}
-
-impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for Set {
-    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
-        let set = |texts: &[String]| format!("{} with [{}] = {}", texts[0], texts[1], texts[2]);
-        emitter.fold("tensor.set", set);
-        Ok(())
-    }
-}
-
-impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for Len {
-    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
-        emitter.fold("tensor.len", |texts| format!("len({})", texts[0]));
-        Ok(())
-    }
-}
-
-impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for Offset {
-    fn interpret(&self, emitter: &mut DotEmitter<'a>) -> Result<(), DotError> {
-        emitter.fold("tensor.offset", |texts| {
-            format!("offset({}, [{}])", self.shape, texts.join(", "))
-        });
         Ok(())
     }
 }

@@ -8,10 +8,10 @@ use kirin_constant::Constant;
 use kirin_function::Call;
 use kirin_interpreter::Interpretable;
 
-use crate::ir::dialects::{control, gate, measurement, noise, qubit, register, tensor};
+use crate::ir::dialects::{array, control, gate, noise, qubit, register, vector};
 use crate::ir::dialects::{
-    control::Control, gate::Gate, kernel::Kernel, measurement::MeasurementOp, noise::NoiseOp,
-    qubit::QubitOp, register::RegisterOp, tensor::TensorOp,
+    control::Control, gate::Gate, kernel::Kernel, noise::NoiseOp,
+    array::ArrayOp, qubit::QubitOp, register::RegisterOp, vector::VectorOp,
 };
 use crate::ir::macros::delegate;
 use crate::ir::types::{Scalar, SquinType};
@@ -67,17 +67,10 @@ pub enum Squin {
         noise::CorrelatedLoss
     ))]
     Noise(NoiseOp),
-    #[wraps(lift_project_from(measurement::IsZero, measurement::IsOne, measurement::IsLost))]
-    Measurement(MeasurementOp),
-    #[wraps(lift_project_from(
-        tensor::New,
-        tensor::Get,
-        tensor::Set,
-        tensor::Len,
-        tensor::Offset,
-        tensor::TensorUpdate
-    ))]
-    Tensor(TensorOp),
+    #[wraps(lift_project_from(array::Splat, array::Get, array::Take, array::Set, array::And))]
+    Array(ArrayOp),
+    #[wraps(lift_project_from(vector::New, vector::ToMask, vector::Len, vector::Get, vector::Set))]
+    Vector(VectorOp),
     #[wraps(lift_project_from(control::If, control::For, control::While))]
     Control(Control),
 }
@@ -93,8 +86,8 @@ delegate!(Squin {
     Register,
     Gate,
     Noise,
-    Measurement,
-    Tensor,
+    Array,
+    Vector,
     Control,
 });
 
@@ -115,13 +108,17 @@ impl Squin {
         }
     }
 
-    /// Return the value of this statement if it is a `constant` of type `Int`.
+    /// Return the value of this statement if it is a `constant` of type `Int` or `u64`.
     pub fn integer_constant(&self) -> Option<i64> {
         match self {
             Self::Constant(Constant {
                 value: Scalar::Number(kirin_arith::ArithValue::I64(n)),
                 ..
             }) => Some(*n),
+            Self::Constant(Constant {
+                value: Scalar::Number(kirin_arith::ArithValue::U64(n)),
+                ..
+            }) => i64::try_from(*n).ok(),
             _ => None,
         }
     }

@@ -15,16 +15,15 @@ macro_rules! delegate {
     };
 }
 
+mod array;
 mod control;
 mod from_kirin;
 mod gate;
 mod kernel;
-mod measurement;
 mod noise;
 mod qubit;
 mod register;
-mod tensor;
-mod update;
+mod vector;
 
 use super::TypeCheck;
 use crate::ir::Squin;
@@ -46,7 +45,7 @@ delegate!(Squin {
     Register,
     Gate,
     Noise,
-    Measurement,
-    Tensor,
+    Array,
+    Vector,
     Control,
 });

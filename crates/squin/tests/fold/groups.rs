@@ -78,7 +78,8 @@ fn rotations_on_one_parity_merge_into_one_rotation_with_the_signed_sum() {
 fn a_measurement_ends_the_groups() {
     let (removed, _) = fold(
         "          %a1 = t %a0;
-          %a2, %bit = measure %a1;
+          %bit = measure Z %a1;
+          %a2 = alloc;
           %a = t %a2;
           %b = x %b0;
           %c = x %c0;

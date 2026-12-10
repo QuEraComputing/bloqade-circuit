@@ -70,7 +70,7 @@ fn a_loop_body_requires_an_integer_index() {
 }
 
 #[test]
-fn a_loop_cannot_take_a_wire_as_a_bound() {
+fn a_loop_cannot_take_a_qubit_as_a_bound() {
     rejects(
         "%z = constant 0 -> Int;
          %o = constant 1 -> Int;

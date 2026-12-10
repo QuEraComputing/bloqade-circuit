@@ -4,54 +4,49 @@ mod common;
 
 use squin::emit::dot::{View, emit};
 
-const LOOP: &str = "%n = constant 3 -> Int;
-    %zero = constant 0 -> Int;
-    %one = constant 1 -> Int;
-    %r0 = alloc_register %n -> Tensor[Wire; 3];
-    %r3 = for %zero..%n step %one (%r0) do digraph ^body(%i: Int, %r: Tensor[Wire; 3]) {
-      %r2 = tensor.update %r [(%i)] do digraph ^cell(%a0: Wire) {
-        %a1 = h %a0;
-        yield %a1;
-      } -> Tensor[Wire; 3];
-      yield %r2;
-    } -> Tensor[Wire; 3];
-    free_register %r3;
-    yield %n;";
-
-/// Put a gate on each element of a register, with a constant index for each update.
-const ELEMENTS: &str = "%n = constant 3 -> Int;
-    %r0 = alloc_register %n -> Tensor[Wire; 3];
-    %i0 = constant 0 -> Int;
-    %r1 = tensor.update %r0 [(%i0)] do digraph ^first(%a0: Wire) {
+const LOOP: &str = "%n = constant 3 -> u64;
+    %zero = constant 0 -> u64;
+    %one = constant 1 -> u64;
+    %r0 = alloc_register(3) -> Array[Qubit; 3];
+    %r3 = for %zero..%n step %one (%r0) do digraph ^body(%i: u64, %r: Array[Qubit; 3]) {
+      %r2_hole, %a0 = array.take(%r, %i):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
       %a1 = h %a0;
-      yield %a1;
-    } -> Tensor[Wire; 3];
-    %i1 = constant 1 -> Int;
-    %r2 = tensor.update %r1 [(%i1)] do digraph ^second(%b0: Wire) {
-      %b1 = h %b0;
-      yield %b1;
-    } -> Tensor[Wire; 3];
-    %i2 = constant 2 -> Int;
-    %r3 = tensor.update %r2 [(%i2)] do digraph ^third(%c0: Wire) {
-      %c1 = h %c0;
-      yield %c1;
-    } -> Tensor[Wire; 3];
+      %r2 = array.set(%r2_hole, %i, %a1):Array[Qubit; 3] -> Array[Qubit; 3];
+      yield %r2;
+    } -> Array[Qubit; 3];
+    free_register %r3;
+    %done = constant 0 -> Int; yield %done;";
+
+/// Put a gate on each element of a register, with a constant index for each take.
+const ELEMENTS: &str = "%n = constant 3 -> Int;
+    %r0 = alloc_register(3) -> Array[Qubit; 3];
+    %i0 = constant 0 -> u64;
+    %r1_hole, %a0 = array.take(%r0, %i0):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+    %a1 = h %a0;
+    %r1 = array.set(%r1_hole, %i0, %a1):Array[Qubit; 3] -> Array[Qubit; 3];
+    %i1 = constant 1 -> u64;
+    %r2_hole, %b0 = array.take(%r1, %i1):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+    %b1 = h %b0;
+    %r2 = array.set(%r2_hole, %i1, %b1):Array[Qubit; 3] -> Array[Qubit; 3];
+    %i2 = constant 2 -> u64;
+    %r3_hole, %c0 = array.take(%r2, %i2):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+    %c1 = h %c0;
+    %r3 = array.set(%r3_hole, %i2, %c1):Array[Qubit; 3] -> Array[Qubit; 3];
     free_register %r3;
     yield %n;";
 
 const REPEAT: &str = "%theta = constant 0.25 -> Float;
     %d0 = alloc;
-    %d1, %t1 = while (%d0, %theta) do digraph ^inject(%d: Wire, %t: Float) {
+    %d1, %t1 = while (%d0, %theta) do digraph ^inject(%d: Qubit, %t: Float) {
       %a0 = alloc;
       %a1 = rz(%t) %a0;
       %d2, %a2 = cx %d, %a1;
-      %a3, %m = measure %a2;
-      free %a3;
-      %done = is_zero %m;
+      %m = measure Z %a2;
+      %done = not %m -> Bool;
       %two = constant 2.0 -> Float;
       %t2 = mul %t, %two -> Float;
       yield %done, %d2, %t2;
-    } -> Wire, Float;
+    } -> Qubit, Float;
     free %d1;
     %n = constant 0 -> Int;
     yield %n;";
@@ -70,28 +65,28 @@ fn nodes_labeled(text: &str, label: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_simple_view_names_the_loop_and_the_updated_element() {
+fn the_simple_view_names_the_loop_and_the_taken_element() {
     let text = draw(LOOP, View::Simple);
     assert!(text.contains("label=\"for i in 0..3\";"), "{text}");
     assert_eq!(nodes_labeled(&text, "h r[i]").len(), 1, "{text}");
-    assert!(!text.contains("tensor.update"), "{text}");
+    assert!(!text.contains("array.take"), "{text}");
 }
 
 #[test]
 fn the_full_view_draws_every_statement_and_port() {
     let text = draw(LOOP, View::Full);
-    assert!(text.contains("label=\"tensor.update [(%i)]\";"), "{text}");
+    assert!(text.contains("label=\"array.take\"]"), "{text}");
     for label in ["h", "constant 3"] {
         assert_eq!(nodes_labeled(&text, label).len(), 1, "{label}\n{text}");
     }
-    assert!(text.contains("%r: Tensor[Wire; 3]"), "{text}");
+    assert!(text.contains("%r: Array[Qubit; 3]"), "{text}");
     assert!(text.contains("label=\"%a0\""), "{text}");
 }
 
 #[test]
 fn the_simple_view_of_a_while_names_its_stop_flag_and_its_carried_angle() {
     let text = draw(REPEAT, View::Simple);
-    assert!(text.contains("label=\"repeat until m = 0\";"), "{text}");
+    assert!(text.contains("label=\"repeat until not m\";"), "{text}");
     assert_eq!(nodes_labeled(&text, "rz(t)").len(), 1, "{text}");
 }
 

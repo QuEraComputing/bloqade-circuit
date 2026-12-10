@@ -27,12 +27,12 @@ fn violations(text: &str) -> Vec<Violation> {
         .collect()
 }
 
-/// Wrap `body` in a program with the kernel `@flip(Wire) -> Wire` and a kernel `@main`.
+/// Wrap `body` in a program with the kernel `@flip(Qubit) -> Qubit` and a kernel `@main`.
 fn with_flip(body: &str) -> String {
     format!(
-        "stage @kernel fn @flip(Wire) -> Wire;
+        "stage @kernel fn @flip(Qubit) -> Qubit;
          stage @kernel fn @main() -> Int;
-         specialize @kernel fn @flip(Wire) -> Wire digraph ^flip(%q: Wire) {{
+         specialize @kernel fn @flip(Qubit) -> Qubit digraph ^flip(%q: Qubit) {{
            %q1 = x %q;
            yield %q1;
          }}
@@ -47,13 +47,13 @@ fn a_program_with_calls_verifies_and_prints_the_same_text_again() {
     assert_eq!(violations(CALLS), []);
     let program = parse(CALLS);
     let text = program.sprint();
-    assert!(text.contains("-> (Wire, MeasurementResult)"), "{text}");
+    assert!(text.contains("-> (Qubit, Bool)"), "{text}");
     assert_eq!(parse(&text).sprint(), text);
 }
 
 #[test]
 fn a_call_of_an_unknown_kernel_fails() {
-    let body = "%q0 = alloc; %q1 = call.named @missing(%q0) -> Wire; free %q1; %n = constant 0 -> Int; yield %n;";
+    let body = "%q0 = alloc; %q1 = call.named @missing(%q0) -> Qubit; free %q1; %n = constant 0 -> Int; yield %n;";
     let found = violations(&with_flip(body));
     assert!(
         matches!(found.as_slice(), [Violation::UnknownCallee { callee }] if callee == "@missing"),
@@ -63,13 +63,13 @@ fn a_call_of_an_unknown_kernel_fails() {
 
 #[test]
 fn a_call_with_the_wrong_argument_type_or_result_count_fails() {
-    let body = "%f = constant 1.0 -> Float; %q1 = call.named @flip(%f) -> Wire; free %q1; %n = constant 0 -> Int; yield %n;";
+    let body = "%f = constant 1.0 -> Float; %q1 = call.named @flip(%f) -> Qubit; free %q1; %n = constant 0 -> Int; yield %n;";
     let found: Vec<Rule> = violations(&with_flip(body))
         .iter()
         .map(Violation::rule)
         .collect();
     assert_eq!(found, [Rule::Type], "{found:?}");
-    let body = "%q0 = alloc; %q1, %q2 = call.named @flip(%q0) -> Wire, Wire; free %q1; free %q2; %n = constant 0 -> Int; yield %n;";
+    let body = "%q0 = alloc; %q1, %q2 = call.named @flip(%q0) -> Qubit, Qubit; free %q1; free %q2; %n = constant 0 -> Int; yield %n;";
     let found = violations(&with_flip(body));
     assert!(
         found.iter().any(|v| matches!(
@@ -89,9 +89,9 @@ fn a_call_with_the_wrong_argument_type_or_result_count_fails() {
 
 #[test]
 fn a_kernel_that_calls_itself_fails_and_does_not_inline() {
-    let text = "stage @kernel fn @f(Wire) -> Wire;
-                specialize @kernel fn @f(Wire) -> Wire digraph ^f(%q: Wire) {
-                  %q1 = call.named @f(%q) -> Wire;
+    let text = "stage @kernel fn @f(Qubit) -> Qubit;
+                specialize @kernel fn @f(Qubit) -> Qubit digraph ^f(%q: Qubit) {
+                  %q1 = call.named @f(%q) -> Qubit;
                   yield %q1;
                 }";
     let found = violations(text);
@@ -110,8 +110,8 @@ fn a_kernel_that_calls_itself_fails_and_does_not_inline() {
 
 #[test]
 fn a_kernel_must_yield_one_value_for_each_element_of_its_tuple() {
-    let text = "stage @kernel fn @two(Wire) -> (Wire, Int);
-                specialize @kernel fn @two(Wire) -> (Wire, Int) digraph ^two(%q: Wire) {
+    let text = "stage @kernel fn @two(Qubit) -> (Qubit, Int);
+                specialize @kernel fn @two(Qubit) -> (Qubit, Int) digraph ^two(%q: Qubit) {
                   yield %q;
                 }";
     let found = violations(text);

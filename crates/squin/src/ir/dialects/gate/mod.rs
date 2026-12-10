@@ -27,62 +27,62 @@ pub use names::{ControlledName, PauliName, RootName, RotationName};
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "{name} {wire}")]
+#[chumsky(format = "{name} {qubit}")]
 pub struct Pauli {
     pub name: PauliName,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Apply the Hadamard gate to one qubit.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "$h {wire}")]
+#[chumsky(format = "$h {qubit}")]
 pub struct H {
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Apply the root of a Pauli gate `name`, such as `s` or `t_dag`, to one qubit.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "{name} {wire}")]
+#[chumsky(format = "{name} {qubit}")]
 pub struct Root {
     pub name: RootName,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Rotate one qubit by `angle` about the axis of `name`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "{name}({angle}) {wire}")]
+#[chumsky(format = "{name}({angle}) {qubit}")]
 pub struct Rotation {
     pub name: RotationName,
     pub angle: SSAValue,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Apply the general rotation of one qubit with three angles.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "$u3({theta}, {phi}, {lam}) {wire}")]
+#[chumsky(format = "$u3({theta}, {phi}, {lam}) {qubit}")]
 pub struct U3 {
     pub theta: SSAValue,
     pub phi: SSAValue,
     pub lam: SSAValue,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Apply an X rotation about an axis in the XY plane, then a Z rotation.
@@ -93,22 +93,22 @@ pub struct U3 {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(pure, builders, type = SquinType)]
-#[chumsky(format = "$phased_xz({x_exponent}, {z_exponent}, {axis_phase_exponent}) {wire}")]
+#[chumsky(format = "$phased_xz({x_exponent}, {z_exponent}, {axis_phase_exponent}) {qubit}")]
 pub struct PhasedXZ {
     pub x_exponent: SSAValue,
     pub z_exponent: SSAValue,
     pub axis_phase_exponent: SSAValue,
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
-/// Pair the one wire of each one-qubit gate with its output.
+/// Pair the operand of each one-qubit gate with its result.
 macro_rules! one_qubit {
     ($($gate:ty),+) => {$(
         impl Threads for $gate {
             fn threads(&self) -> Pairs {
-                smallvec![(self.wire, self.wire_out)]
+                smallvec![(self.qubit, self.qubit_out)]
             }
         }
     )+};

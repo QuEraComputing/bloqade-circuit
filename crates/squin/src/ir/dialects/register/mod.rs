@@ -1,11 +1,12 @@
 //! Define the register dialect: the statements on whole arrays of qubits.
 //!
-//! `tensor.update` reaches one element of a register. Every statement here
-//! acts on the whole register.
+//! A register has the type `Array[Qubit; n]`. `array.take` and `array.set`
+//! reach one qubit of a register. Every statement here acts on the whole
+//! register, so the register must have no hole.
 
 // The builders that `derive(Dialect)` generates write `field: field`, and clippy
 // reports that code at the fields of this file.
-#![allow(clippy::redundant_field_names)]
+#![allow(clippy::redundant_field_names, clippy::clone_on_copy)]
 
 mod threads;
 
@@ -14,15 +15,18 @@ use kirin_arith::ArithType;
 use kirin_interpreter::Interpretable;
 
 use crate::ir::macros::delegate;
-use crate::ir::types::{Length, SquinType};
+use crate::ir::types::{Basis, SquinType};
 
 /// Allocate `size` qubits in the zero state as one register.
+///
+/// As in qec's `MultiBlockAlloc`, the size is an attribute of the statement.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$alloc_register {size} -> {register:type}")]
+#[chumsky(format = "$alloc_register({size}) -> {register:type}")]
 pub struct AllocRegister {
-    pub size: SSAValue,
+    pub size: usize,
+    #[kirin(type = SquinType::register(size.clone()))]
     pub register: ResultValue,
 }
 
@@ -35,25 +39,27 @@ pub struct FreeRegister {
     pub register: SSAValue,
 }
 
-/// Consume `wires` and form a register that holds them in operand order.
+/// Consume `qubits` and form a register that holds them in operand order.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$pack {wires} -> {register:type}")]
+#[chumsky(format = "$pack {qubits} -> {register:type}")]
 pub struct Pack {
-    pub wires: Vec<SSAValue>,
-    #[kirin(type = SquinType::register(Length::Known(wires.len() as u64)))]
+    pub qubits: Vec<SSAValue>,
+    #[kirin(type = SquinType::register(qubits.len()))]
     pub register: ResultValue,
 }
 
 /// Divide `register` into the elements before `index` and the other elements.
+///
+/// The index is an attribute, so the types of both parts are fixed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$split {register}, {index} -> {before:type}, {after:type}")]
+#[chumsky(format = "$split({index}) {register} -> {before:type}, {after:type}")]
 pub struct Split {
+    pub index: usize,
     pub register: SSAValue,
-    pub index: SSAValue,
     pub before: ResultValue,
     pub after: ResultValue,
 }
@@ -77,20 +83,20 @@ pub struct Join {
 pub struct LengthOf {
     pub register: SSAValue,
     pub register_out: ResultValue,
-    #[kirin(type = SquinType::Number(ArithType::I64))]
+    #[kirin(type = SquinType::Number(ArithType::U64))]
     pub length: ResultValue,
 }
 
-/// Measure every qubit of `register`.
+/// Measure every qubit of `register` in `basis`, and end the life of the register.
 ///
 /// The results come in element order.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$measure_register {register} -> {register_out:type}, {results:type}")]
+#[chumsky(format = "$measure_register {basis} {register} -> {results:type}")]
 pub struct MeasureRegister {
+    pub basis: Basis,
     pub register: SSAValue,
-    pub register_out: ResultValue,
     pub results: ResultValue,
 }
 

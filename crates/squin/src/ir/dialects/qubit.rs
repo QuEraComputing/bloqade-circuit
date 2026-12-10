@@ -10,7 +10,7 @@ use smallvec::smallvec;
 
 use crate::ir::macros::{delegate, no_threads};
 use crate::ir::traits::{Pairs, Threads};
-use crate::ir::types::SquinType;
+use crate::ir::types::{Basis, SquinType};
 
 /// Allocate one qubit in the zero state.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
@@ -18,45 +18,44 @@ use crate::ir::types::SquinType;
 #[kirin(builders, type = SquinType)]
 #[chumsky(format = "$alloc")]
 pub struct Alloc {
-    #[kirin(type = SquinType::Wire)]
-    pub wire: ResultValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit: ResultValue,
 }
 
-/// End the life of the qubit of `wire`.
+/// End the life of the qubit that `qubit` names.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$free {wire}")]
+#[chumsky(format = "$free {qubit}")]
 pub struct Free {
-    pub wire: SSAValue,
+    pub qubit: SSAValue,
 }
 
-/// Measure the qubit of `wire`, and keep the qubit.
+/// Measure the qubit that `qubit` names in `basis`, and end the life of the qubit.
 ///
-/// The wire orders the measurements of one qubit. Two measurements of
+/// The measurement consumes the qubit, as `free` does. Two measurements of
 /// different qubits have no fixed order, so code reads each outcome by its
 /// result value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$measure {wire}")]
+#[chumsky(format = "$measure {basis} {qubit}")]
 pub struct Measure {
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
-    #[kirin(type = SquinType::MeasurementResult)]
+    pub basis: Basis,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Bool)]
     pub result: ResultValue,
 }
 
-/// Reset the qubit of `wire` to the zero state.
+/// Reset the qubit that `qubit` names to the zero state.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[kirin(builders, type = SquinType)]
-#[chumsky(format = "$reset {wire}")]
+#[chumsky(format = "$reset {qubit}")]
 pub struct Reset {
-    pub wire: SSAValue,
-    #[kirin(type = SquinType::Wire)]
-    pub wire_out: ResultValue,
+    pub qubit: SSAValue,
+    #[kirin(type = SquinType::Qubit)]
+    pub qubit_out: ResultValue,
 }
 
 /// Hold one statement of the qubit dialect.
@@ -78,16 +77,10 @@ delegate!(QubitOp {
     Reset
 });
 
-no_threads!(Alloc, Free);
-
-impl Threads for Measure {
-    fn threads(&self) -> Pairs {
-        smallvec![(self.wire, self.wire_out)]
-    }
-}
+no_threads!(Alloc, Free, Measure);
 
 impl Threads for Reset {
     fn threads(&self) -> Pairs {
-        smallvec![(self.wire, self.wire_out)]
+        smallvec![(self.qubit, self.qubit_out)]
     }
 }

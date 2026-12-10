@@ -3,17 +3,17 @@
 use super::*;
 
 #[test]
-fn an_if_arm_that_reads_a_wire_from_above_fails() {
+fn an_if_arm_that_reads_a_qubit_from_above_fails() {
     let body = "%a = alloc;
                 %b = alloc;
                 %n = constant 0 -> Int;
-                %b1 = if %c (%b) then digraph ^then(%t: Wire) {
+                %b1 = if %c (%b) then digraph ^then(%t: Qubit) {
                   %t1, %a1 = cx %t, %a;
                   free %a1;
                   yield %t1;
-                } else digraph ^else(%e: Wire) {
+                } else digraph ^else(%e: Qubit) {
                   yield %e;
-                } -> Wire;
+                } -> Qubit;
                 free %b1;
                 yield %n;";
     let found = violations("%c: Bool", body);
@@ -24,15 +24,15 @@ fn an_if_arm_that_reads_a_wire_from_above_fails() {
 }
 
 #[test]
-fn a_while_body_that_reads_an_outer_wire_fails() {
+fn a_while_body_that_reads_an_outer_qubit_fails() {
     let body = "%d0 = alloc;
                 %b0 = alloc;
-                %b1 = while (%b0) do digraph ^attempt(%b: Wire) {
+                %b1 = while (%b0) do digraph ^attempt(%b: Qubit) {
                   %d1, %b2 = cx %d0, %b;
                   free %d1;
                   %done = constant true -> Bool;
                   yield %done, %b2;
-                } -> Wire;
+                } -> Qubit;
                 free %b1;
                 %n = constant 0 -> Int;
                 yield %n;";
@@ -44,7 +44,7 @@ fn a_while_body_that_reads_an_outer_wire_fails() {
 }
 
 #[test]
-fn a_loop_body_that_consumes_an_outer_wire_fails() {
+fn a_loop_body_that_consumes_an_outer_qubit_fails() {
     let body = with_register(
         "%a = alloc;
          for %i..%n step %j () do digraph ^body(%k: Int) {
@@ -89,12 +89,12 @@ fn a_graph_with_a_cycle_fails() {
 fn a_graph_that_reads_an_outer_angle_without_a_capture_fails() {
     let body = "%x = constant 0.5 -> Float;
                 %a0 = alloc;
-                %a1 = if %c (%a0) then digraph ^then(%a: Wire) {
+                %a1 = if %c (%a0) then digraph ^then(%a: Qubit) {
                   %b = rz(%x) %a;
                   yield %b;
-                } else digraph ^else(%e: Wire) {
+                } else digraph ^else(%e: Qubit) {
                   yield %e;
-                } -> Wire;
+                } -> Qubit;
                 free %a1;
                 %n = constant 0 -> Int;
                 yield %n;";
@@ -105,12 +105,12 @@ fn a_graph_that_reads_an_outer_angle_without_a_capture_fails() {
 fn a_graph_with_a_captured_angle_passes() {
     let body = "%x = constant 0.5 -> Float;
                 %a0 = alloc;
-                %a1 = if %c (%a0, %x) then digraph ^then(%a: Wire) capture(%t: Float) {
+                %a1 = if %c (%a0, %x) then digraph ^then(%a: Qubit) capture(%t: Float) {
                   %b = rz(%t) %a;
                   yield %b;
-                } else digraph ^else(%e: Wire) capture(%u: Float) {
+                } else digraph ^else(%e: Qubit) capture(%u: Float) {
                   yield %e;
-                } -> Wire;
+                } -> Qubit;
                 free %a1;
                 %n = constant 0 -> Int;
                 yield %n;";
@@ -118,13 +118,13 @@ fn a_graph_with_a_captured_angle_passes() {
 }
 
 #[test]
-fn a_wire_in_the_capture_list_fails() {
+fn a_qubit_in_the_capture_list_fails() {
     let body = "%d0 = alloc;
-                %d1 = while (%d0) do digraph ^attempt() capture(%d: Wire) {
+                %d1 = while (%d0) do digraph ^attempt() capture(%d: Qubit) {
                   %d2 = h %d;
                   %done = constant true -> Bool;
                   yield %done, %d2;
-                } -> Wire;
+                } -> Qubit;
                 free %d1;
                 %n = constant 0 -> Int;
                 yield %n;";

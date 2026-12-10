@@ -14,9 +14,9 @@ mod simulator;
 
 use simulator::{same_up_to_phase, state};
 
-/// Return the text of a kernel on the wires `%a0`, `%b0` and `%c0` with `body`.
+/// Return the text of a kernel on the qubits `%a0`, `%b0` and `%c0` with `body`.
 ///
-/// `body` must leave the wires `%a`, `%b` and `%c`. The kernel puts each qubit
+/// `body` must leave the qubits `%a`, `%b` and `%c`. The kernel puts each qubit
 /// in an equal superposition first, so that a wrong relative phase shows.
 fn program(body: &str) -> String {
     format!(

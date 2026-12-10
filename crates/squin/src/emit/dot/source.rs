@@ -1,6 +1,6 @@
 //! Describe where the drawing of a value starts, and how each kind of value looks.
 
-use crate::ir::types::{Element, SquinType};
+use crate::ir::types::{ArrayElement, SquinType};
 
 /// Name a drawn node that an edge can start at.
 ///
@@ -31,8 +31,8 @@ impl Anchor {
 /// operands in `from`. A constant has its literal as its `text` and no node.
 ///
 /// A register in the simple view also keeps, in `elements`, the nodes of each
-/// element that a `tensor.update` wrote back, such as the `h` gate of `r[0]`.
-/// A later update of that element then starts at the gate on that element,
+/// element that an `array.set` put back, such as the `h` gate of `r[0]`.
+/// A later take of that element then starts at the gate on that element,
 /// and an edge from the whole register starts at every node in `from` and
 /// `elements`.
 #[derive(Clone, Debug, Default)]
@@ -64,7 +64,7 @@ impl Source {
         all
     }
 
-    /// Return the nodes of the element `index`, or the nodes of the whole register if no update wrote that element back.
+    /// Return the nodes of the element `index`, or the nodes of the whole register if no `array.set` put that element back.
     pub(super) fn element(&self, index: &str) -> Vec<Anchor> {
         let found = self.elements.iter().find(|(key, _)| key == index);
         found.map_or_else(|| self.from.clone(), |(_, from)| from.clone())
@@ -80,7 +80,7 @@ impl Source {
 /// Sort a value by the style of its edges.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
-    Wire,
+    Qubit,
     Register,
     Classical,
 }
@@ -89,19 +89,19 @@ impl Kind {
     /// Return the kind of a value of type `ty`, which picks the color of its edges.
     pub(super) fn of(ty: SquinType) -> Self {
         match ty {
-            SquinType::Wire => Kind::Wire,
-            SquinType::Tensor(tensor) if tensor.element == Element::Wire => Kind::Register,
+            SquinType::Qubit => Kind::Qubit,
+            SquinType::Array(array) if matches!(array.element, ArrayElement::Scalar(_)) => Kind::Register,
             _ => Kind::Classical,
         }
     }
 
     /// Return the Graphviz attributes of an edge that carries a value of this kind.
     ///
-    /// A wire is blue, a register is purple, and a classical value is a
+    /// A qubit is blue, a register is purple, and a classical value is a
     /// thin gray line.
     pub(super) fn style(self) -> &'static str {
         match self {
-            Kind::Wire => "color=\"#2e86c1\", penwidth=1.4",
+            Kind::Qubit => "color=\"#2e86c1\", penwidth=1.4",
             Kind::Register => "color=\"#8e44ad\", penwidth=1.4",
             Kind::Classical => "color=\"#999999\"",
         }

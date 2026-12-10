@@ -10,9 +10,9 @@ use squin::ir::dialects::gate::*;
 use squin::ir::dialects::kernel::Kernel;
 use squin::ir::dialects::qubit::{Alloc, Free, Measure, Reset};
 use squin::ir::dialects::register::{FreeRegister, Pack};
-use squin::ir::dialects::tensor::{Get, Len, New};
-use squin::ir::types::Element;
-use squin::{Length, Program, Rule, Scalar, Squin, SquinType, verify};
+use squin::ir::dialects::vector;
+use squin::ir::types::{Basis, PrimitiveType, VectorType};
+use squin::{Program, Rule, Scalar, Squin, SquinType, verify};
 
 /// Build a kernel that applies every gate once, with `angle` as the angle of each rotation.
 fn gate_program(angle: Scalar) -> Program {
@@ -27,19 +27,20 @@ fn gate_program(angle: Scalar) -> Program {
         .with_builder(|builder| {
             let angle = Constant::<Scalar, SquinType>::new(builder, angle);
             let zero = Constant::<Scalar, SquinType>::new(builder, Scalar::from(0_i64));
+            let first = Constant::<Scalar, SquinType>::new(builder, Scalar::from(0_u64));
             let left = Alloc::new(builder);
             let right = Alloc::new(builder);
-            let mut statements = vec![angle.id, zero.id, left.id, right.id];
-            let (mut a, mut b) = (left.wire, right.wire);
+            let mut statements = vec![angle.id, zero.id, first.id, left.id, right.id];
+            let (mut a, mut b) = (left.qubit, right.qubit);
 
             for name in [PauliName::X, PauliName::Y, PauliName::Z] {
                 let next = Pauli::new(builder, name, a);
                 statements.push(next.id);
-                a = next.wire_out;
+                a = next.qubit_out;
             }
             let hadamard = H::new(builder, a);
             statements.push(hadamard.id);
-            a = hadamard.wire_out;
+            a = hadamard.qubit_out;
             let roots = [
                 RootName::S,
                 RootName::SDag,
@@ -53,38 +54,35 @@ fn gate_program(angle: Scalar) -> Program {
             for name in roots {
                 let next = Root::new(builder, name, a);
                 statements.push(next.id);
-                a = next.wire_out;
+                a = next.qubit_out;
             }
             for name in [RotationName::Rx, RotationName::Ry, RotationName::Rz] {
                 let next = Rotation::new(builder, name, angle.result, a);
                 statements.push(next.id);
-                a = next.wire_out;
+                a = next.qubit_out;
             }
             let general = U3::new(builder, angle.result, angle.result, angle.result, a);
             statements.push(general.id);
-            a = general.wire_out;
+            a = general.qubit_out;
             for name in [ControlledName::CX, ControlledName::CY, ControlledName::CZ] {
                 let next = Controlled::new(builder, name, a, b);
                 statements.push(next.id);
                 (a, b) = (next.control_out, next.target_out);
             }
             let reset = Reset::new(builder, a);
-            let measure = Measure::new(builder, reset.wire_out);
-            let bits = New::build(
-                builder,
-                vec![measure.result.into()],
-                Element::MeasurementResult,
-            );
-            let bit = Get::new(builder, bits.1, zero.result);
-            builder.ssa_arena_mut()[SSAValue::from(bit.element)]
-                .set_ty(SquinType::MeasurementResult);
-            let length = Len::new(builder, bits.1);
-            let register = Pack::new(builder, vec![measure.wire_out.into(), b.into()]);
+            let measure = Measure::new(builder, Basis::X, reset.qubit_out);
+            let typ = VectorType {
+                element: PrimitiveType::Bool,
+            };
+            let bits = vector::New::new(builder, typ, vec![measure.result.into()]);
+            let bit = vector::Get::new(builder, typ, bits.result, first.result);
+            let length = vector::Len::new(builder, typ, bits.result);
+            let register = Pack::new(builder, vec![b.into()]);
             let free = FreeRegister::new(builder, register.register);
             statements.extend([
                 reset.id,
                 measure.id,
-                bits.0,
+                bits.id,
                 bit.id,
                 length.id,
                 register.id,
@@ -94,7 +92,7 @@ fn gate_program(angle: Scalar) -> Program {
             for statement in statements {
                 graph = graph.node(statement);
             }
-            let body = graph.yield_value(length.length.into()).new();
+            let body = graph.yield_value(zero.result.into()).new();
             let signature = Signature::new(Vec::new(), SquinType::Number(ArithType::I64), ());
             let definition = Kernel::new(builder, body, signature);
             builder
@@ -115,8 +113,9 @@ fn generated_gate_builders_and_packing_give_the_result_types() {
     assert!(verified.is_ok(), "{verified:?}");
     let text = pipeline.sprint();
     assert!(!text.contains("Any"), "{text}");
-    assert!(text.contains("Tensor[MeasurementResult; 1]"), "{text}");
-    assert!(text.contains("Tensor[Wire; 2]"), "{text}");
+    assert!(text.contains("Vector[Bool]"), "{text}");
+    assert!(text.contains("Array[Qubit; 1]"), "{text}");
+    assert!(text.contains("= measure X "), "{text}");
 }
 
 #[test]
@@ -138,9 +137,9 @@ fn a_written_type_on_a_fixed_quantum_result_is_a_parse_error() {
     // The operation fixes these result types, so the text format has no place for them.
     for body in [
         "%a = alloc -> Int; free %a;",
-        "%a = alloc; %b = h %a -> Int; free %b;",
-        "%a = alloc; %b = reset %a -> Int; free %b;",
-        "%a = alloc; %b, %bit = measure %a -> Wire, Int; free %b;",
+        "%a = alloc; %b = h %a -> Int;",
+        "%a = alloc; %b = reset %a -> Int;",
+        "%a = alloc; %bit = measure Z %a -> Qubit, Int;",
     ] {
         let text = format!(
             "stage @kernel fn @main() -> Int;
@@ -156,16 +155,11 @@ fn a_written_type_on_a_fixed_quantum_result_is_a_parse_error() {
 #[test]
 fn empty_packs_have_known_zero_length() {
     let mut builder = BuilderStageInfo::<Squin>::default();
-    let (_, bits) = New::build(&mut builder, Vec::new(), Element::MeasurementResult);
     let register = Pack::new(&mut builder, Vec::new());
     let stage = builder.finalize().unwrap();
     assert_eq!(
-        *bits.expect_info(&stage).ty(),
-        SquinType::tensor(Element::MeasurementResult, Length::Known(0))
-    );
-    assert_eq!(
         *register.register.expect_info(&stage).ty(),
-        SquinType::register(Length::Known(0))
+        SquinType::register(0)
     );
 }
 
@@ -173,8 +167,8 @@ fn empty_packs_have_known_zero_length() {
 fn gate_projection_uses_kirins_nested_wrapper_support() {
     let mut builder = BuilderStageInfo::<Squin>::default();
     let allocated = Alloc::new(&mut builder);
-    let h = H::new(&mut builder, allocated.wire);
-    let free = Free::new(&mut builder, h.wire_out);
+    let h = H::new(&mut builder, allocated.qubit);
+    let free = Free::new(&mut builder, h.qubit_out);
     builder
         .digraph()
         .node(allocated.id)
@@ -184,5 +178,5 @@ fn gate_projection_uses_kirins_nested_wrapper_support() {
     let stage = builder.finalize().unwrap();
     let definition = h.id.definition(&stage).clone();
     let projected: H = definition.try_project_to().unwrap();
-    assert_eq!(projected.wire_out, h.wire_out);
+    assert_eq!(projected.qubit_out, h.qubit_out);
 }

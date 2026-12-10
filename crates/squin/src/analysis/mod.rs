@@ -5,11 +5,11 @@
 //! are generic over theirs, so one rule serves every forward engine. Kirin's
 //! dialects supply the rules for constants, arithmetic and comparisons.
 //!
-//! `address` is one such domain: it names the qubit that each wire carries.
+//! `address` is one such domain: it names the qubit of each `Qubit` value.
 
 pub mod address;
 mod semantics;
 mod value;
 
-pub use semantics::{BranchFrame, CountedFrame, TensorUpdateFrame, WhileFrame};
+pub use semantics::{BranchFrame, CountedFrame, WhileFrame};
 pub use value::QuantumValue;

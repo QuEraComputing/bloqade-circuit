@@ -5,7 +5,7 @@ use kirin::parsers::{BoxedParser, DirectlyParsable, HasParser, Token, TokenInput
 use kirin::pretty::PrettyPrintViaDisplay;
 use kirin_arith::ArithType;
 
-use super::{Element, Length, Shape, SquinType, TensorType, Tuple};
+use super::{ArrayElement, ArrayType, PrimitiveType, SquinType, Tuple, VectorType};
 
 impl DirectlyParsable for SquinType {}
 
@@ -27,30 +27,34 @@ impl<'t> HasParser<'t> for SquinType {
             Token::Identifier("Int") => SquinType::Number(ArithType::I64),
             Token::Identifier("Float") => SquinType::Number(ArithType::F64),
             Token::Identifier("Bool") => SquinType::Bool,
-            Token::Identifier("MeasurementResult") => SquinType::MeasurementResult,
-            Token::Identifier("Wire") => SquinType::Wire,
+            Token::Identifier("Qubit") => SquinType::Qubit,
         };
-        let element = ArithType::parser()
-            .map(Element::Number)
+        let primitive = ArithType::parser()
+            .map(PrimitiveType::Number)
             .or(select! {
-                Token::Identifier("Int") => Element::Number(ArithType::I64),
-                Token::Identifier("Float") => Element::Number(ArithType::F64),
-                Token::Identifier("Wire") => Element::Wire,
-                Token::Identifier("Bool") => Element::Bool,
-                Token::Identifier("MeasurementResult") => Element::MeasurementResult,
+                Token::Identifier("Int") => PrimitiveType::Number(ArithType::I64),
+                Token::Identifier("Float") => PrimitiveType::Number(ArithType::F64),
+                Token::Identifier("Bool") => PrimitiveType::Bool,
             })
-            .labelled("tensor element type");
-        let shape = Shape::parser();
-        let tensor = just(Token::Identifier("Tensor"))
+            .labelled("primitive type");
+        let element = just(Token::Identifier("Qubit"))
+            .to(ArrayElement::QUBIT)
+            .or(primitive.clone().map(ArrayElement::Primitive))
+            .labelled("element type");
+        let array = just(Token::Identifier("Array"))
             .ignore_then(
                 element
+                    .clone()
                     .then_ignore(just(Token::Semicolon))
-                    .then(shape)
-                    .delimited_by(open, close),
+                    .then(axis())
+                    .delimited_by(open.clone(), close.clone()),
             )
-            .map(|(element, shape)| SquinType::Tensor(TensorType { element, shape }));
+            .map(|(element, len)| SquinType::Array(ArrayType { element, len }));
+        let vector = just(Token::Identifier("Vector"))
+            .ignore_then(primitive.delimited_by(open, close))
+            .map(|element| SquinType::Vector(VectorType { element }));
         let number = ArithType::parser().map(SquinType::Number);
-        let single = choice((number, scalar, tensor));
+        let single = choice((number, scalar, array, vector));
         // A tuple holds no tuple, so its elements use the parser of a single type.
         let tuple = single
             .clone()
@@ -62,31 +66,45 @@ impl<'t> HasParser<'t> for SquinType {
     }
 }
 
-/// Parse the length of one axis, such as `3` or `?`.
-fn axis<'t, I: TokenInput<'t>>() -> BoxedParser<'t, I, Length> {
+/// Parse the length of an array, such as `3`.
+fn axis<'t, I: TokenInput<'t>>() -> BoxedParser<'t, I, usize> {
     select! { Token::Int(text) => text }
         .try_map(|text: &str, span| {
             text.parse()
-                .map(Length::Known)
                 .map_err(|_| Rich::custom(span, "a length is a nonnegative integer"))
         })
-        .or(just(Token::QuestionMark).to(Length::Any))
         .labelled("length")
         .boxed()
 }
 
-impl DirectlyParsable for Shape {}
-impl PrettyPrintViaDisplay for Shape {}
+impl DirectlyParsable for ArrayType {}
+impl PrettyPrintViaDisplay for ArrayType {}
 
-impl<'t> HasParser<'t> for Shape {
+impl<'t> HasParser<'t> for ArrayType {
     type Output = Self;
 
     fn parser<I: TokenInput<'t>>() -> BoxedParser<'t, I, Self> {
-        axis()
-            .separated_by(just(Token::Comma))
-            .at_least(1)
-            .collect::<Vec<_>>()
-            .try_map(|dims, span| Shape::new(&dims).map_err(|error| Rich::custom(span, error)))
+        SquinType::parser()
+            .try_map(|ty, span| {
+                ty.as_array()
+                    .ok_or_else(|| Rich::custom(span, "an array type, such as Array[Qubit; 2]"))
+            })
+            .boxed()
+    }
+}
+
+impl DirectlyParsable for VectorType {}
+impl PrettyPrintViaDisplay for VectorType {}
+
+impl<'t> HasParser<'t> for VectorType {
+    type Output = Self;
+
+    fn parser<I: TokenInput<'t>>() -> BoxedParser<'t, I, Self> {
+        SquinType::parser()
+            .try_map(|ty, span| match ty {
+                SquinType::Vector(vector) => Ok(vector),
+                _ => Err(Rich::custom(span, "a vector type, such as Vector[Int]")),
+            })
             .boxed()
     }
 }

@@ -76,7 +76,7 @@ pub struct Applied {
 
 /// Return the gates that the kernel graph of `@main` of the stage `@kernel` applies, in graph order.
 ///
-/// The address analysis names the qubit of each wire. Each `alloc` gets the
+/// The address analysis names the qubit of each qubit. Each `alloc` gets the
 /// next index. An angle must be a float constant or a sum, a difference, a
 /// product or a negation of such constants.
 #[allow(dead_code)]
@@ -99,7 +99,7 @@ pub fn applied(pipeline: &Program) -> Vec<Applied> {
     for statement in statements {
         match statement.definition(stage) {
             Squin::Qubit(QubitOp::Alloc(alloc)) => {
-                let qubit = addresses.of(alloc.wire).qubit().expect("a fresh qubit");
+                let qubit = addresses.of(alloc.qubit).qubit().expect("a fresh qubit");
                 let next = indices.len() as u32;
                 indices.insert(qubit, next);
             }
@@ -123,8 +123,8 @@ pub fn applied(pipeline: &Program) -> Vec<Applied> {
                         )
                     }
                 };
-                let qubits = gate.threads().into_iter().map(|(wire, _)| {
-                    let qubit = addresses.of(wire).qubit().expect("a known qubit");
+                let qubits = gate.threads().into_iter().map(|(qubit, _)| {
+                    let qubit = addresses.of(qubit).qubit().expect("a known qubit");
                     indices[&qubit]
                 });
                 gates.push(Applied {

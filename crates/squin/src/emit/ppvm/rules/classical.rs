@@ -3,6 +3,7 @@
 //! A rule loads its operands, runs one CPU instruction, and stores the
 //! result in a new slot.
 
+use kirin::prelude::*;
 use kirin_arith::{Arith, ArithValue};
 use kirin_bitwise::Bitwise;
 use kirin_cmp::Cmp;
@@ -16,8 +17,11 @@ use crate::ir::types::{Scalar, SquinType};
 
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Constant<Scalar, SquinType> {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let text = match self.value {
+        let ty = *SSAValue::from(self.result).expect_info(emitter.program).ty();
+        let value = self.value.typed(ty).unwrap_or_else(|| self.value.clone());
+        let text = match value {
             Scalar::Number(ArithValue::I64(value)) => format!("i64, {value}"),
+            Scalar::Number(ArithValue::U64(value)) => format!("u64, {value}"),
             // `{:?}` keeps the decimal point, as in `1.0`.
             Scalar::Number(ArithValue::F64(value)) => format!("f64, {value:?}"),
             Scalar::Bool(value) => format!("bool, {value}"),

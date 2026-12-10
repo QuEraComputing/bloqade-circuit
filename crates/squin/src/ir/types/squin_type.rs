@@ -3,14 +3,14 @@
 use kirin_arith::ArithType;
 use std::fmt;
 
-use kirin::prelude::{HasBottom, HasTop, Lattice, Placeholder, TypeLattice};
+use kirin::prelude::{HasBottom, HasTop, Lattice, Placeholder, TypeLattice, TypeResolution};
 
-use super::{Element, Length, TensorType, Tuple};
+use super::{ArrayType, Tuple, VectorType};
 
 /// Name the type of each value of a squin program.
 ///
-/// `Wire` and a tensor of wires are the linear types. A program must use each
-/// value of a linear type exactly once.
+/// `Qubit` and an array of qubits are the linear types. A program must use
+/// each value of a linear type exactly once.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SquinType {
@@ -22,24 +22,19 @@ pub enum SquinType {
     Number(ArithType),
     /// A truth value, such as the condition of an `if`.
     Bool,
-    /// The result of one measurement.
-    MeasurementResult,
-    /// Store elements in row-major order.
-    Tensor(TensorType<Element>),
+    /// A fixed number of elements, such as `Array[Qubit; 3]`.
+    Array(ArrayType),
+    /// A number of classical elements that only the run time knows, such as `Vector[Int]`.
+    Vector(VectorType),
     /// One qubit at one point in the program.
-    Wire,
-    /// The results of a kernel with more than one result, such as `(Wire, MeasurementResult)`.
+    Qubit,
+    /// The results of a kernel with more than one result, such as `(Qubit, Bool)`.
     ///
     /// Only a signature holds a tuple. No value has a tuple type.
     Tuple(Tuple),
 }
 
 impl SquinType {
-    /// Return the type of a register of `len` qubits with every element in place.
-    pub fn register(len: Length) -> Self {
-        Self::tensor(Element::Wire, len)
-    }
-
     /// Check whether the type belongs to Kirin's arithmetic dialect.
     pub fn is_number(self) -> bool {
         matches!(self, SquinType::Number(_))
@@ -48,8 +43,8 @@ impl SquinType {
     /// Check whether a program must use a value of this type exactly once.
     pub fn is_linear(self) -> bool {
         match self {
-            Self::Tensor(tensor) => tensor.element.ty().is_linear(),
-            Self::Wire => true,
+            Self::Array(array) => array.element.ty().is_linear(),
+            Self::Qubit => true,
             _ => false,
         }
     }
@@ -57,23 +52,18 @@ impl SquinType {
 
 impl Lattice for SquinType {
     fn is_subseteq(&self, other: &Self) -> bool {
-        use SquinType::{Any, Bottom, Tensor};
+        use SquinType::{Any, Bottom};
         match (*self, *other) {
             (Bottom, _) | (_, Any) => true,
-            (Tensor(a), Tensor(b)) => a.element == b.element && a.shape.is_subseteq(b.shape),
             (SquinType::Tuple(left), SquinType::Tuple(right)) => left.is_subseteq(right),
             (left, right) => left == right,
         }
     }
 
     fn join(&self, other: &Self) -> Self {
-        use SquinType::{Any, Bottom, Tensor};
+        use SquinType::{Any, Bottom};
         match (*self, *other) {
             (Bottom, ty) | (ty, Bottom) => ty,
-            (Tensor(a), Tensor(b)) if a.element == b.element => a
-                .shape
-                .join(b.shape)
-                .map_or(Any, |shape| Tensor(TensorType { shape, ..a })),
             (SquinType::Tuple(left), SquinType::Tuple(right)) => {
                 left.join(right).map_or(Any, SquinType::Tuple)
             }
@@ -83,13 +73,9 @@ impl Lattice for SquinType {
     }
 
     fn meet(&self, other: &Self) -> Self {
-        use SquinType::{Any, Bottom, Tensor};
+        use SquinType::{Any, Bottom};
         match (*self, *other) {
             (Any, ty) | (ty, Any) => ty,
-            (Tensor(a), Tensor(b)) if a.element == b.element => a
-                .shape
-                .meet(b.shape)
-                .map_or(Bottom, |shape| Tensor(TensorType { shape, ..a })),
             (SquinType::Tuple(left), SquinType::Tuple(right)) => {
                 left.meet(right).map_or(Bottom, SquinType::Tuple)
             }
@@ -113,6 +99,13 @@ impl HasTop for SquinType {
 
 impl TypeLattice for SquinType {}
 
+/// Treat `Any` and `Bottom` as open, so a builder checks an operand type only when both types are exact.
+impl TypeResolution for SquinType {
+    fn is_resolved(&self) -> bool {
+        !matches!(self, SquinType::Any | SquinType::Bottom)
+    }
+}
+
 impl Placeholder for SquinType {
     fn placeholder() -> Self {
         SquinType::Any
@@ -126,9 +119,9 @@ impl fmt::Display for SquinType {
             SquinType::Bottom => write!(f, "Bottom"),
             SquinType::Number(ty) => write!(f, "{ty}"),
             SquinType::Bool => write!(f, "Bool"),
-            SquinType::MeasurementResult => write!(f, "MeasurementResult"),
-            SquinType::Tensor(tensor) => write!(f, "Tensor[{}; {}]", tensor.element, tensor.shape),
-            SquinType::Wire => write!(f, "Wire"),
+            SquinType::Array(array) => write!(f, "Array[{}; {}]", array.element, array.len),
+            SquinType::Vector(vector) => write!(f, "Vector[{}]", vector.element),
+            SquinType::Qubit => write!(f, "Qubit"),
             SquinType::Tuple(tuple) => write!(f, "{tuple}"),
         }
     }

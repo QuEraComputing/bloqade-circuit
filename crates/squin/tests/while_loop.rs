@@ -10,15 +10,13 @@ use squin::{Program, Rule, Squin, verify};
 /// Entangle a data qubit with a fresh ancilla until the ancilla measures one.
 const UNTIL_SUCCESS: &str = "
     %d0 = alloc;
-    %d1 = while (%d0) do digraph ^attempt(%d: Wire) {
+    %d1 = while (%d0) do digraph ^attempt(%d: Qubit) {
       %a0 = alloc;
       %a2 = h %a0;
       %d2, %a3 = cx %d, %a2;
-      %a4, %ok = measure %a3;
-      free %a4;
-      %done = is_one %ok;
-      yield %done, %d2;
-    } -> Wire;
+      %ok = measure Z %a3;
+      yield %ok, %d2;
+    } -> Qubit;
     free %d1;
     %n = constant 0 -> Int;
     yield %n;";
@@ -77,23 +75,23 @@ fn a_while_loop_keeps_the_qubit_that_it_carries() {
     let pipeline = common::kernel("", UNTIL_SUCCESS);
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
     let fact = |name| addresses.of(value(&pipeline, name));
-    assert!(matches!(fact("%d0"), Address::Wire(_)));
+    assert!(matches!(fact("%d0"), Address::Qubit(_)));
     for name in ["%d", "%d2", "%d1"] {
         assert_eq!(fact(name), fact("%d0"), "{name}");
     }
-    assert_ne!(fact("%a4"), fact("%d0"));
+    assert_ne!(fact("%a3"), fact("%d0"));
     assert_eq!(fact("%ok"), Address::Top);
 }
 
 #[test]
-fn a_while_body_that_reads_an_outer_wire_fails() {
+fn a_while_body_that_reads_an_outer_qubit_fails() {
     let body = "%d0 = alloc;
                 %b = alloc;
-                %d1 = while (%d0) do digraph ^attempt(%d: Wire) {
+                %d1 = while (%d0) do digraph ^attempt(%d: Qubit) {
                   free %b;
                   %stop = constant true -> Bool;
                   yield %stop, %d;
-                } -> Wire;
+                } -> Qubit;
                 free %d1;
                 %n = constant 0 -> Int;
                 yield %n;";
@@ -103,10 +101,10 @@ fn a_while_body_that_reads_an_outer_wire_fails() {
 #[test]
 fn a_while_body_needs_a_stop_flag() {
     let body = "%d0 = alloc;
-                %d1 = while (%d0) do digraph ^attempt(%d: Wire) {
+                %d1 = while (%d0) do digraph ^attempt(%d: Qubit) {
                   %stop = constant 1 -> Int;
                   yield %stop, %d;
-                } -> Wire;
+                } -> Qubit;
                 free %d1;
                 %n = constant 0 -> Int;
                 yield %n;";
@@ -123,13 +121,12 @@ fn ppvm_reads_the_stop_flag_before_updating_its_loop_port() {
         "
         %flag = constant false -> Bool;
         %q = alloc;
-        %last, %out = while (%flag, %q) do digraph ^step(%stop: Bool, %wire: Wire) {
+        %last, %out = while (%flag, %q) do digraph ^step(%stop: Bool, %qubit: Qubit) {
             %next = constant true -> Bool;
-            %flipped = x %wire;
+            %flipped = x %qubit;
             yield %stop, %next, %flipped;
-        } -> Bool, Wire;
-        %w, %m = measure %out;
-        free %w;
+        } -> Bool, Qubit;
+        %m = measure Z %out;
         %zero = constant 0 -> Int;
         yield %zero;",
     );

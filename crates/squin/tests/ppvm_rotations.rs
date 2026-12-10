@@ -10,8 +10,7 @@ const HALF_TURN: &str = "
     %half = constant 0.5 -> Float;
     %a0 = alloc;
     %a1 = rx(%half) %a0;
-    %a2, %m = measure %a1;
-    free %a2;
+    %m = measure Z %a1;
     %n = constant 0 -> Int;
     yield %n;";
 

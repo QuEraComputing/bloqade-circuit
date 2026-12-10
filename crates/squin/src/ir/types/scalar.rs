@@ -46,6 +46,24 @@ from_number!(
     f32 => F32, f64 => F64,
 );
 
+impl Scalar {
+    /// Return this constant as a value of the declared type `ty`, if it fits.
+    ///
+    /// The text parser reads every integer literal as an `i64`. So
+    /// `constant 0 -> u64` holds an `i64` value, and this method gives the
+    /// `u64` value. A value that has the type `ty` already stays as it is.
+    pub fn typed(&self, ty: SquinType) -> Option<Scalar> {
+        use kirin_arith::ArithType;
+        match (self, ty) {
+            (value, ty) if value.type_of() == ty => Some(value.clone()),
+            (Self::Number(ArithValue::I64(value)), SquinType::Number(ArithType::U64)) => {
+                u64::try_from(*value).ok().map(Scalar::from)
+            }
+            _ => None,
+        }
+    }
+}
+
 impl Typeof<SquinType> for Scalar {
     fn type_of(&self) -> SquinType {
         match self {

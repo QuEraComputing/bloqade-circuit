@@ -14,7 +14,7 @@ where
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
         let qubit = I::Value::qubit(interp.statement(), 0);
-        interp.write(self.wire, qubit)?;
+        interp.write(self.qubit, qubit)?;
         Ok(SparseForwardEffect::Next)
     }
 }
@@ -31,8 +31,6 @@ where
     I::Value: QuantumValue,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
-        let qubit = interp.read(self.wire)?;
-        interp.write(self.wire_out, qubit)?;
         interp.write(self.result, I::Value::untracked())?;
         Ok(SparseForwardEffect::Next)
     }
@@ -40,8 +38,8 @@ where
 
 impl<I: SparseForwardInterp> Interpretable<I, ForwardEval> for Reset {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
-        let qubit = interp.read(self.wire)?;
-        interp.write(self.wire_out, qubit)?;
+        let qubit = interp.read(self.qubit)?;
+        interp.write(self.qubit_out, qubit)?;
         Ok(SparseForwardEffect::Next)
     }
 }

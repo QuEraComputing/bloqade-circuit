@@ -26,13 +26,13 @@ impl PpvmEmitter<'_> {
 
     /// Give `value` the slots that carry it into a loop body or out of a branch.
     ///
-    /// A classical value gets slots for its type. A wire whose qubit the
+    /// A classical value gets slots for its type. A `Qubit` value whose qubit the
     /// address analysis does not know gets one `u64` slot for its qubit index,
-    /// because that index can differ from run to run. A wire with a known
+    /// because that index can differ from run to run. A qubit with a known
     /// qubit needs no slot.
     pub(super) fn define_carried(&mut self, value: SSAValue) -> Result<Vec<Local>, PpvmError> {
         let ty = *value.expect_info(self.program).ty();
-        if ty != SquinType::Wire || self.qubits.index(value).is_ok() {
+        if ty != SquinType::Qubit || self.qubits.index(value).is_ok() {
             return self.define(value);
         }
         let slot = self.fresh_slot(Kind::U64);
@@ -40,9 +40,9 @@ impl PpvmEmitter<'_> {
         Ok(vec![slot])
     }
 
-    /// Push `value` onto the stack: the qubit index of a wire, or the slots of a classical value.
+    /// Push `value` onto the stack: the qubit index of a `Qubit` value, or the slots of a classical value.
     pub(super) fn push_value(&mut self, value: SSAValue) -> Result<(), PpvmError> {
-        if *value.expect_info(self.program).ty() == SquinType::Wire {
+        if *value.expect_info(self.program).ty() == SquinType::Qubit {
             let operand = self.operand(value)?;
             self.push(operand);
             return Ok(());
@@ -122,7 +122,7 @@ impl PpvmEmitter<'_> {
 
     /// Copy each value of `sources` into the slots of the target at its position.
     ///
-    /// A source wire copies its qubit index, as a constant or from its slot.
+    /// A source `Qubit` value copies its qubit index, as a constant or from its slot.
     ///
     /// The emitter loads every source before it stores any target, so a
     /// target may be a source too, as in a loop that swaps two values.

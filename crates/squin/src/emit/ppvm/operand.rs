@@ -1,8 +1,8 @@
 //! Name the qubit that a circuit instruction acts on.
 //!
-//! The address analysis fixes the qubit of most wires, so the emitter pushes
-//! that index as a constant. The cell wire of an update at coordinates known
-//! only at run time has its qubit index in a `u64` slot instead.
+//! The address analysis fixes the qubit of most `Qubit` values, so the
+//! emitter pushes that index as a constant. The result of an `array.take` at
+//! an index known only at run time has its qubit index in a `u64` slot.
 
 use kirin::prelude::*;
 
@@ -21,23 +21,23 @@ pub(super) enum Operand {
 }
 
 impl PpvmEmitter<'_> {
-    /// Return the operand that names the qubit of `wire`.
-    pub(super) fn operand(&self, wire: SSAValue) -> Result<Operand, PpvmError> {
-        match self.qubits.index(wire) {
+    /// Return the operand that names the qubit of the `Qubit` value `qubit`.
+    pub(super) fn operand(&self, qubit: SSAValue) -> Result<Operand, PpvmError> {
+        match self.qubits.index(qubit) {
             Ok(index) => Ok(Operand::Fixed(index)),
-            Err(unknown) => match self.env.read(self.index, wire)?.as_deref() {
+            Err(unknown) => match self.env.read(self.index, qubit)?.as_deref() {
                 Some(&[(slot, Kind::U64)]) => Ok(Operand::Stored(slot)),
                 _ => Err(unknown.into()),
             },
         }
     }
 
-    /// Return the operand of each wire that `statement` acts on, in operand order.
+    /// Return the operand of each qubit that `statement` acts on, in operand order.
     pub(super) fn operands(&self, statement: &impl Threads) -> Result<Vec<Operand>, PpvmError> {
         let threads = statement.threads();
         threads
             .iter()
-            .map(|(wire, _)| self.operand(*wire))
+            .map(|(qubit, _)| self.operand(*qubit))
             .collect()
     }
 
@@ -49,13 +49,13 @@ impl PpvmEmitter<'_> {
         }
     }
 
-    /// Let each output wire of `statement` keep the slot of the input wire that it continues.
+    /// Let each `Qubit` result of `statement` keep the slot of the operand that it continues.
     ///
-    /// A wire with a fixed qubit has no slot, so this only matters for a wire
-    /// that comes from a run-time cell.
-    pub(super) fn continue_wires(&mut self, statement: &impl Threads) -> Result<(), PpvmError> {
-        for (wire, wire_out) in statement.threads() {
-            self.alias(wire_out.into(), wire)?;
+    /// A `Qubit` value with a fixed qubit has no slot, so this only matters
+    /// for a qubit that an `array.take` at a run-time index moved out.
+    pub(super) fn continue_qubits(&mut self, statement: &impl Threads) -> Result<(), PpvmError> {
+        for (qubit, qubit_out) in statement.threads() {
+            self.alias(qubit_out.into(), qubit)?;
         }
         Ok(())
     }

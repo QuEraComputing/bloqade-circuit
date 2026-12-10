@@ -7,7 +7,7 @@
 /// Give the result of each listed statement a value that the domain does not track.
 ///
 /// A measurement outcome is known only when the program runs, and the
-/// address domain tracks no classical tensor.
+/// address domain tracks no classical array.
 macro_rules! untracked {
     ($($statement:ty => $result:ident),+ $(,)?) => {$(
         impl<I> kirin_interpreter::dialect::Interpretable<I, kirin_interpreter::dialect::ForwardEval> for $statement
@@ -24,18 +24,16 @@ macro_rules! untracked {
     )+};
 }
 
+mod array;
 mod branch;
 mod counted;
 mod gate;
 mod kernel;
-mod measurement;
 mod noise;
 mod qubit;
 mod register;
-mod tensor;
 mod while_loop;
 
 pub use branch::BranchFrame;
 pub use counted::CountedFrame;
-pub use tensor::TensorUpdateFrame;
 pub use while_loop::WhileFrame;

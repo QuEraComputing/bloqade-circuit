@@ -1,8 +1,8 @@
 //! Define the gates that act on two or three qubits.
 //!
-//! Each gate consumes one wire for each qubit and returns one wire for each
-//! qubit, in the same order. An output wire stays on the qubit of its input
-//! wire, so `swap` exchanges the states of two qubits and keeps each qubit in place.
+//! Each gate consumes one `Qubit` value for each qubit and returns one for
+//! each qubit, in the same order. A result stays on the qubit of its
+//! operand, so `swap` exchanges the states of two qubits and keeps each qubit in place.
 
 // The builders that `derive(Dialect)` generates write `field: field`, and clippy
 // reports that code at the fields of this file.
@@ -24,9 +24,9 @@ pub struct Controlled {
     pub name: ControlledName,
     pub control: SSAValue,
     pub target: SSAValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub control_out: ResultValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub target_out: ResultValue,
 }
 
@@ -38,9 +38,9 @@ pub struct Controlled {
 pub struct Swap {
     pub first: SSAValue,
     pub second: SSAValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub first_out: ResultValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub second_out: ResultValue,
 }
 
@@ -56,11 +56,11 @@ pub struct Ccz {
     pub first_control: SSAValue,
     pub second_control: SSAValue,
     pub target: SSAValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub first_control_out: ResultValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub second_control_out: ResultValue,
-    #[kirin(type = SquinType::Wire)]
+    #[kirin(type = SquinType::Qubit)]
     pub target_out: ResultValue,
 }
 
