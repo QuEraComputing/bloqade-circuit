@@ -30,6 +30,13 @@ def _measurement_result_conversion(result: MeasurementResult):
     return MeasurementResultValue.Lost
 
 
+_PREDICATE_VALUES = {
+    qubit.stmts.IsZero: MeasurementResultValue.Zero,
+    qubit.stmts.IsOne: MeasurementResultValue.One,
+    qubit.stmts.IsLost: MeasurementResultValue.Lost,
+}
+
+
 @qubit.dialect.register(key="generalized_tableau")
 class QubitMethods(interp.MethodTable):
     """Allocate, measure and reset qubits on the tableau."""
@@ -60,20 +67,19 @@ class QubitMethods(interp.MethodTable):
         )
         return (results_converted,)
 
+    @interp.impl(qubit.stmts.IsZero)
     @interp.impl(qubit.stmts.IsOne)
-    def is_one(
+    @interp.impl(qubit.stmts.IsLost)
+    def is_value(
         self,
         interp_: GeneralizedTableauInterpreter,
         frame: interp.Frame,
-        stmt: qubit.stmts.IsOne,
+        stmt: qubit.stmts.IsZero | qubit.stmts.IsOne | qubit.stmts.IsLost,
     ):
-        """Map each measurement to `True` if it is `One`, else `False`."""
+        """Map each measurement to whether it is `Zero`, `One` or `Lost`."""
+        value = _PREDICATE_VALUES[type(stmt)]
         measurements = frame.get(stmt.measurements)
-        return (
-            ilist.IList(
-                [result == MeasurementResultValue.One for result in measurements]
-            ),
-        )
+        return (ilist.IList([result == value for result in measurements]),)
 
     @interp.impl(qubit.stmts.Reset)
     def reset(

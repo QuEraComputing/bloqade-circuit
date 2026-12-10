@@ -4,6 +4,7 @@
 from typing import Self
 from dataclasses import field, dataclass
 
+import numpy as np
 from kirin import interp
 
 from ppvm import GeneralizedTableau
@@ -11,7 +12,11 @@ from ppvm import GeneralizedTableau
 
 @dataclass
 class GeneralizedTableauInterpreter(interp.Interpreter):
-    """Apply squin statements to a `ppvm.GeneralizedTableau`."""
+    """Apply squin statements to a `ppvm.GeneralizedTableau`.
+
+    `rng_seed` seeds a generator that draws each run's tableau seed, so
+    repeated runs sample new outcomes and the same seed repeats the sequence.
+    """
 
     keys = ("generalized_tableau", "main")
     backend: GeneralizedTableau
@@ -19,6 +24,11 @@ class GeneralizedTableauInterpreter(interp.Interpreter):
     rng_seed: int | None = None
 
     current_qubit_addr: int = field(init=False, default=0)
+    rng_state: np.random.Generator = field(init=False)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.rng_state = np.random.default_rng(self.rng_seed)
 
     def initialize(self) -> Self:
         """Rebuild the tableau and free every qubit address before a run."""
@@ -26,7 +36,7 @@ class GeneralizedTableauInterpreter(interp.Interpreter):
         self.backend = GeneralizedTableau(
             n_qubits=self.backend.n_qubits,
             min_abs_coeff=self.backend.min_abs_coeff,
-            seed=self.rng_seed,
+            seed=int(self.rng_state.integers(2**63)),
         )
         self.current_qubit_addr = 0
         return self

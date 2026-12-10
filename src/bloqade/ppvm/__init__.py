@@ -14,7 +14,7 @@ except ImportError as error:
         'Install with: pip install "bloqade-circuit[ppvm]".'
     ) from error
 
-from .impls import gate as gate, noise as noise
+from .impls import gate as gate, noise as noise, annotate as annotate
 from .device import (
     GeneralizedTableauSimulator as GeneralizedTableauSimulator,
     GeneralizedTableauSimulatorTask as GeneralizedTableauSimulatorTask,

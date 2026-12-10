@@ -40,6 +40,7 @@ class NoiseMethods(interp.MethodTable):
         p = frame.get(stmt.p)
         controls: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.controls)
         targets: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.targets)
+        _check_pairs(stmt, controls, targets)
         for control, target in zip(controls, targets):
             interp_.backend.depolarize2(control.addr, target.addr, p=p)
 
@@ -71,6 +72,7 @@ class NoiseMethods(interp.MethodTable):
         ps = frame.get(stmt.probabilities)
         controls: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.controls)
         targets: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.targets)
+        _check_pairs(stmt, controls, targets)
 
         for control, target in zip(controls, targets):
             interp_.backend.two_qubit_pauli_error(control.addr, target.addr, p=ps)
@@ -95,16 +97,43 @@ class NoiseMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: noise.stmts.CorrelatedQubitLoss,
     ):
-        """Lose both qubits of each pair together with probability `p`.
+        """Lose each pair of qubits together with probability `p`.
+
+        A qubit whose partner is already lost is lost with probability `p`.
+        `ppvm.GeneralizedTableau.correlated_loss_channel` only takes pairs.
 
         Raises:
             ValueError: If a group in `qubits` doesn't have exactly two qubits.
+                No group is applied in that case.
         """
         p = frame.get(stmt.p)
-        ps = [p, 0, 0]
         qubits: list[list[GeneralizedTableauQubit]] = frame.get(stmt.qubits)
-        for qubit_group in qubits:
-            if len(qubit_group) != 2:
-                raise ValueError("Correlated loss only supported for qubit pairs!")
-            addr0, addr1 = [qbit.addr for qbit in qubit_group]
-            interp_.backend.correlated_loss_channel(addr0, addr1, ps)
+        if any(len(qubit_group) != 2 for qubit_group in qubits):
+            raise ValueError("Correlated loss only supported for qubit pairs!")
+        for qbit0, qbit1 in qubits:
+            interp_.backend.correlated_loss_channel(qbit0.addr, qbit1.addr, [p, 0, p])
+
+    @interp.impl(noise.stmts.QubitLeakage)
+    def qubit_leakage(
+        self,
+        interp_: GeneralizedTableauInterpreter,
+        frame: interp.Frame,
+        stmt: noise.stmts.QubitLeakage,
+    ):
+        """Leak each qubit, pinned to |0> with probability `p0` or |1> with `p1`.
+
+        A leaked qubit measures as its pinned bit, and gates skip it.
+        """
+        p0 = frame.get(stmt.p0)
+        p1 = frame.get(stmt.p1)
+        qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
+        for qbit in qubits:
+            interp_.backend.leakage_channel(qbit.addr, p0, p1)
+
+
+def _check_pairs(stmt, controls, targets):
+    if len(controls) != len(targets):
+        raise RuntimeError(
+            f"Found {len(controls)} controls but {len(targets)} targets "
+            f"when trying to evaluate {stmt}."
+        )

@@ -72,15 +72,23 @@ def test_basis_state_gates_return_expected_measurements():
     assert _run_kernel(main, 6) == [ZERO, ONE, ONE, ONE, ONE, ONE]
 
 
-def test_is_one_distinguishes_zero_one_and_loss():
+def test_measurement_predicates_distinguish_zero_one_and_loss():
     @squin.kernel
     def main():
         q = squin.qalloc(3)
         squin.x(q[1])
         squin.qubit_loss(1.0, q[2])
-        return squin.broadcast.is_one(squin.broadcast.measure(q))
+        m = squin.broadcast.measure(q)
+        return (
+            squin.broadcast.is_zero(m),
+            squin.broadcast.is_one(m),
+            squin.broadcast.is_lost(m),
+        )
 
-    assert _run_kernel(main, 3) == [False, True, False]
+    is_zero, is_one, is_lost = GeneralizedTableauSimulator(3).task(main).run()
+    assert list(is_zero) == [True, False, False]
+    assert list(is_one) == [False, True, False]
+    assert list(is_lost) == [False, False, True]
 
 
 def test_bell_pair_measurements_are_correlated_after_collapse():
@@ -333,3 +341,176 @@ def test_correlated_qubit_loss_loses_both_qubits_in_pair():
         return squin.broadcast.measure(q)
 
     assert _run_kernel(main, 4) == [LOST, LOST, ZERO, ZERO]
+
+
+def test_correlated_qubit_loss_loses_the_partner_of_a_lost_qubit():
+    @squin.kernel
+    def main():
+        q = squin.qalloc(2)
+        squin.qubit_loss(1.0, q[0])
+        squin.correlated_qubit_loss(1.0, ilist.IList([q[0], q[1]]))
+        return squin.broadcast.measure(q)
+
+    assert _run_kernel(main, 2) == [LOST, LOST]
+
+
+def test_correlated_qubit_loss_rejects_groups_that_are_not_pairs():
+    @squin.kernel
+    def main():
+        q = squin.qalloc(5)
+        squin.broadcast.correlated_qubit_loss(1.0, ilist.IList([q[0:2], q[2:5]]))
+        return squin.broadcast.measure(q)
+
+    task = GeneralizedTableauSimulator(5).task(main)
+    with pytest.raises(ValueError, match="pairs"):
+        task.run()
+    # The valid first pair isn't lost either: groups are checked first.
+    assert task.state.loss_values() == [False] * 5
+
+
+@squin.kernel
+def bell_pair():
+    q = squin.qalloc(2)
+    squin.h(q[0])
+    squin.cx(q[0], q[1])
+    return squin.broadcast.measure(q)
+
+
+def test_seeded_task_samples_new_outcomes_on_each_run():
+    task = GeneralizedTableauSimulator(2, options={"seed": 1}).task(bell_pair)
+    outcomes = {tuple(task.run()) for _ in range(50)}
+    assert outcomes == {(ZERO, ZERO), (ONE, ONE)}
+
+
+def test_tasks_with_the_same_seed_repeat_the_same_runs():
+    def runs():
+        task = GeneralizedTableauSimulator(2, options={"seed": 1}).task(bell_pair)
+        return [tuple(task.run()) for _ in range(20)]
+
+    assert runs() == runs()
+
+
+def test_swap_exchanges_qubit_states():
+    @squin.kernel
+    def main():
+        q = squin.qalloc(2)
+        squin.x(q[0])
+        squin.swap(q[0], q[1])
+        return squin.broadcast.measure(q)
+
+    assert _run_kernel(main, 2) == [ZERO, ONE]
+
+
+def test_qubit_leakage_pins_the_measured_bit():
+    @squin.kernel
+    def main():
+        q = squin.qalloc(2)
+        squin.qubit_leakage(0.0, 1.0, q[0])
+        squin.x(q[1])
+        squin.qubit_leakage(1.0, 0.0, q[1])
+        # Gates skip leaked qubits.
+        squin.broadcast.x(q)
+        return squin.broadcast.measure(q)
+
+    assert _run_kernel(main, 2) == [ONE, ZERO]
+
+
+def test_detector_and_observable_annotations_are_ignored():
+    @squin.kernel
+    def main():
+        q = squin.qalloc(2)
+        squin.x(q[0])
+        ms = squin.broadcast.measure(q)
+        squin.set_detector([ms[0]], coordinates=(0,))
+        squin.set_observable([ms[1]])
+        return ms
+
+    assert _run_kernel(main, 2) == [ONE, ZERO]
+
+
+@squin.kernel
+def mismatched_cx():
+    q = squin.qalloc(5)
+    squin.broadcast.cx(q[0:3], q[3:5])
+
+
+@squin.kernel
+def mismatched_ccz():
+    q = squin.qalloc(5)
+    squin.broadcast.ccz(q[0:2], q[2:4], q[4:5])
+
+
+@squin.kernel
+def mismatched_depolarize2():
+    q = squin.qalloc(5)
+    squin.broadcast.depolarize2(0.0, q[0:3], q[3:5])
+
+
+@squin.kernel
+def mismatched_two_qubit_pauli_channel():
+    q = squin.qalloc(5)
+    probs = ilist.IList(
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    )
+    squin.broadcast.two_qubit_pauli_channel(probs, q[0:3], q[3:5])
+
+
+@pytest.mark.parametrize(
+    "kernel",
+    [
+        mismatched_cx,
+        mismatched_ccz,
+        mismatched_depolarize2,
+        mismatched_two_qubit_pauli_channel,
+    ],
+)
+def test_broadcast_rejects_mismatched_lengths(kernel):
+    with pytest.raises(RuntimeError, match="Found"):
+        GeneralizedTableauSimulator(5).task(kernel).run()
+
+
+@squin.kernel
+def allocate(n: int):
+    q = squin.qalloc(n)
+    return squin.broadcast.measure(q)
+
+
+def test_simulator_sizes_the_tableau_from_address_analysis():
+    @squin.kernel
+    def main():
+        q = squin.qalloc(3)
+        squin.x(q[2])
+        return squin.broadcast.measure(q)
+
+    task = GeneralizedTableauSimulator().task(main)
+    assert list(task.run()) == [ZERO, ZERO, ONE]
+    assert task.state.n_qubits == 3
+
+
+def test_simulator_needs_n_qubits_when_addresses_are_unresolved():
+    with pytest.raises(ValueError, match="addresses must be resolved"):
+        GeneralizedTableauSimulator().task(allocate, args=(2,))
+
+
+@pytest.mark.parametrize("n_qubits", [0, -1])
+def test_simulator_rejects_non_positive_n_qubits(n_qubits):
+    with pytest.raises(ValueError, match="positive integer"):
+        GeneralizedTableauSimulator(n_qubits).task(allocate, args=(2,))
+
+
+def test_allocating_past_the_tableau_raises():
+    task = GeneralizedTableauSimulator(1).task(allocate, args=(2,))
+    with pytest.raises(ValueError, match="exceeds tableau size"):
+        task.run()
+
+
+def test_a_task_can_run_more_than_once():
+    @squin.kernel
+    def main():
+        q = squin.qalloc(2)
+        squin.x(q[1])
+        return squin.broadcast.measure(q)
+
+    task = GeneralizedTableauSimulator(2).task(main)
+    assert list(task.run()) == [ZERO, ONE]
+    assert list(task.run()) == [ZERO, ONE]

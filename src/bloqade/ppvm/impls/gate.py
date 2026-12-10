@@ -105,6 +105,12 @@ class GateMethods(interp.MethodTable):
         controls: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.controls)
         targets: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.targets)
 
+        if len(controls) != len(targets):
+            raise RuntimeError(
+                f"Found {len(controls)} controls but {len(targets)} targets "
+                f"when trying to evaluate {stmt}."
+            )
+
         for ctrl, target in zip(controls, targets):
             method(ctrl.addr, target.addr)
 
@@ -120,6 +126,12 @@ class GateMethods(interp.MethodTable):
         controls2: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.controls2)
         targets: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.targets)
         backend = interp_.backend
+
+        if not len(controls1) == len(controls2) == len(targets):
+            raise RuntimeError(
+                f"Found {len(controls1)} and {len(controls2)} controls but "
+                f"{len(targets)} targets when trying to evaluate {stmt}."
+            )
 
         for control1, control2, target in zip(controls1, controls2, targets):
             a, b, c = control1.addr, control2.addr, target.addr
@@ -137,6 +149,35 @@ class GateMethods(interp.MethodTable):
             backend.cnot(a, c)
             backend.t_dag(c)
             backend.cnot(b, c)
+
+    @interp.impl(gate.stmts.Swap)
+    def swap(
+        self,
+        interp_: GeneralizedTableauInterpreter,
+        frame: interp.Frame,
+        stmt: gate.stmts.Swap,
+    ):
+        """Swap each pair of qubits with three CNOTs.
+
+        Pairs with a lost or leaked qubit are left unchanged.
+        """
+        qubits1: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits1)
+        qubits2: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits2)
+        backend = interp_.backend
+
+        if len(qubits1) != len(qubits2):
+            raise RuntimeError(
+                f"Found {len(qubits1)} and {len(qubits2)} qubits "
+                f"when trying to evaluate {stmt}."
+            )
+
+        for qbit1, qbit2 in zip(qubits1, qubits2):
+            a, b = qbit1.addr, qbit2.addr
+            if any(backend.is_lost(q) or backend.is_leaked(q) for q in (a, b)):
+                continue
+            backend.cnot(a, b)
+            backend.cnot(b, a)
+            backend.cnot(a, b)
 
     @interp.impl(gate.stmts.U3)
     def u3(

@@ -46,9 +46,10 @@ class GeneralizedTableauSimulator(
     """Simulate squin kernels with `ppvm.GeneralizedTableau`.
 
     Args:
-        n_qubits: Minimum tableau size. The tableau grows to fit every qubit the
-            kernel allocates. Required when address analysis can't resolve all
-            qubits.
+        n_qubits: Minimum tableau size. The tableau has at least as many qubits
+            as address analysis counts, and its size is fixed: allocating more
+            qubits raises `ValueError`. Required when address analysis can't
+            resolve every qubit.
         options: Keyword arguments for `ppvm.GeneralizedTableau`:
             `min_abs_coeff` and `seed`. Each run starts from a fresh tableau
             built with these options.
@@ -67,13 +68,19 @@ class GeneralizedTableauSimulator(
 
         Raises:
             ValueError: If `n_qubits` isn't positive, or if it's `None` and
-                address analysis can't resolve every qubit.
+                address analysis can't resolve every qubit or finds none.
         """
         address_analysis = AddressAnalysis(dialects=kernel.dialects)
         frame, _ = address_analysis.run(kernel)
 
-        if self.n_qubits is None and any(
-            isinstance(a, (UnknownQubit, UnknownReg)) for a in frame.entries.values()
+        # An unresolved `qalloc(n)` is plain `Unknown`, so it shows up only as a
+        # zero qubit count.
+        if self.n_qubits is None and (
+            address_analysis.qubit_count == 0
+            or any(
+                isinstance(a, (UnknownQubit, UnknownReg))
+                for a in frame.entries.values()
+            )
         ):
             raise ValueError(
                 "All addresses must be resolved. Or set n_qubits to a positive integer."
