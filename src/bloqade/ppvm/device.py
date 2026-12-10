@@ -63,6 +63,12 @@ class GeneralizedTableauSimulator(
         args: tuple[Any, ...] = (),
         kwargs: dict[str, Any] | None = None,
     ):
+        """Prepare `kernel` to run on a tableau sized to fit its qubits.
+
+        Raises:
+            ValueError: If `n_qubits` isn't positive, or if it's `None` and
+                address analysis can't resolve every qubit.
+        """
         address_analysis = AddressAnalysis(dialects=kernel.dialects)
         frame, _ = address_analysis.run(kernel)
 

@@ -32,6 +32,8 @@ def _measurement_result_conversion(result: MeasurementResult):
 
 @qubit.dialect.register(key="generalized_tableau")
 class QubitMethods(interp.MethodTable):
+    """Allocate, measure and reset qubits on the tableau."""
+
     @interp.impl(qubit.stmts.New)
     def new(
         self,
@@ -39,6 +41,7 @@ class QubitMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: qubit.stmts.New,
     ):
+        """Allocate the next free tableau qubit."""
         addr = interp_.allocate_qubit()
         return (GeneralizedTableauQubit(addr),)
 
@@ -49,6 +52,7 @@ class QubitMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: qubit.stmts.Measure,
     ):
+        """Measure each qubit, returning `Zero`, `One` or `Lost`."""
         qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
         results = [interp_.backend.measure(qbit.addr) for qbit in qubits]
         results_converted = ilist.IList(
@@ -63,6 +67,7 @@ class QubitMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: qubit.stmts.IsOne,
     ):
+        """Map each measurement to `True` if it is `One`, else `False`."""
         measurements = frame.get(stmt.measurements)
         return (
             ilist.IList(
@@ -77,6 +82,7 @@ class QubitMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: qubit.stmts.Reset,
     ):
+        """Reset each qubit to |0>, returning lost and leaked qubits too."""
         qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
         for qbit in qubits:
             interp_.backend.reset(qbit.addr)

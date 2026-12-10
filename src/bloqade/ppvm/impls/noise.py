@@ -14,6 +14,8 @@ from .._interp import GeneralizedTableauInterpreter
 
 @noise.dialect.register(key="generalized_tableau")
 class NoiseMethods(interp.MethodTable):
+    """Apply squin noise channels to the tableau."""
+
     @interp.impl(noise.stmts.Depolarize)
     def depolarize(
         self,
@@ -21,6 +23,7 @@ class NoiseMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: noise.stmts.Depolarize,
     ):
+        """Apply single-qubit depolarizing noise to each qubit."""
         p = frame.get(stmt.p)
         qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
         for qbit in qubits:
@@ -33,6 +36,7 @@ class NoiseMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: noise.stmts.Depolarize2,
     ):
+        """Apply two-qubit depolarizing noise to each control and target pair."""
         p = frame.get(stmt.p)
         controls: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.controls)
         targets: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.targets)
@@ -46,6 +50,7 @@ class NoiseMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: noise.stmts.SingleQubitPauliChannel,
     ):
+        """Apply X, Y and Z errors with probabilities `px`, `py` and `pz`."""
         px = frame.get(stmt.px)
         py = frame.get(stmt.py)
         pz = frame.get(stmt.pz)
@@ -62,6 +67,7 @@ class NoiseMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: noise.stmts.TwoQubitPauliChannel,
     ):
+        """Apply a two-qubit Pauli channel to each control and target pair."""
         ps = frame.get(stmt.probabilities)
         controls: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.controls)
         targets: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.targets)
@@ -76,6 +82,7 @@ class NoiseMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: noise.stmts.QubitLoss,
     ):
+        """Lose each qubit with probability `p`."""
         p = frame.get(stmt.p)
         qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
         for qbit in qubits:
@@ -88,6 +95,11 @@ class NoiseMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: noise.stmts.CorrelatedQubitLoss,
     ):
+        """Lose both qubits of each pair together with probability `p`.
+
+        Raises:
+            ValueError: If a group in `qubits` doesn't have exactly two qubits.
+        """
         p = frame.get(stmt.p)
         ps = [p, 0, 0]
         qubits: list[list[GeneralizedTableauQubit]] = frame.get(stmt.qubits)

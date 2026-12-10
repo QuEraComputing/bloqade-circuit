@@ -25,6 +25,11 @@ _SQRT_MAP = {
 
 @gate.dialect.register(key="generalized_tableau")
 class GateMethods(interp.MethodTable):
+    """Apply squin gates to the tableau.
+
+    Rotation angles arrive in turns and are converted to radians.
+    """
+
     @interp.impl(gate.stmts.X)
     @interp.impl(gate.stmts.Y)
     @interp.impl(gate.stmts.Z)
@@ -35,6 +40,7 @@ class GateMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: gate.stmts.X | gate.stmts.Y | gate.stmts.Z | gate.stmts.H,
     ):
+        """Apply X, Y, Z or H to each qubit."""
         qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
         method = getattr(interp_.backend, stmt.name.lower())
         for qbit in qubits:
@@ -50,6 +56,7 @@ class GateMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: gate.stmts.S | gate.stmts.T | gate.stmts.SqrtX | gate.stmts.SqrtY,
     ):
+        """Apply S, T, SqrtX or SqrtY, or their adjoints, to each qubit."""
         method_name = stmt.name.lower()
         method_name = _SQRT_MAP.get(method_name, method_name)
 
@@ -70,6 +77,7 @@ class GateMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: gate.stmts.Rx | gate.stmts.Ry | gate.stmts.Rz,
     ):
+        """Apply Rx, Ry or Rz to each qubit."""
         method = getattr(interp_.backend, stmt.name.lower())
 
         qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
@@ -87,6 +95,7 @@ class GateMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: gate.stmts.CX | gate.stmts.CY | gate.stmts.CZ,
     ):
+        """Apply CX, CY or CZ to each control and target pair."""
         method_name = stmt.name.lower()
         if method_name == "cx":
             method_name = "cnot"
@@ -136,6 +145,7 @@ class GateMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: gate.stmts.U3,
     ):
+        """Apply U3 to each qubit."""
         qubits: ilist.IList[GeneralizedTableauQubit, Any] = frame.get(stmt.qubits)
         theta = _turns_to_radian(frame.get(stmt.theta))
         phi = _turns_to_radian(frame.get(stmt.phi))
@@ -151,6 +161,7 @@ class GateMethods(interp.MethodTable):
         frame: interp.Frame,
         stmt: gate.stmts.PhasedXZ,
     ):
+        """Apply PhasedXZ to each qubit as Rz, Rx, Rz rotations."""
         x_exponent = frame.get(stmt.x_exponent)
         z_exponent = frame.get(stmt.z_exponent)
         axis_phase_exponent = frame.get(stmt.axis_phase_exponent)
