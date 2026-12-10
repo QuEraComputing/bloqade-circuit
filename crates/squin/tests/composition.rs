@@ -52,10 +52,7 @@ fn the_builders_give_the_fixed_result_types() {
         (alloc.qubit, measure.result)
     });
     let ty = |value: ResultValue| *SSAValue::from(value).expect_info(&stage).ty();
-    assert_eq!(
-        (ty(qubit), ty(result)),
-        (SquinType::Qubit, SquinType::Bool)
-    );
+    assert_eq!((ty(qubit), ty(result)), (SquinType::Qubit, SquinType::Bool));
 }
 
 #[test]

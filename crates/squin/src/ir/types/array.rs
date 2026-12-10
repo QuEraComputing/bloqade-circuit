@@ -51,7 +51,13 @@ impl SquinType {
 
     /// Check whether this type is an array of qubits.
     pub fn is_register(self) -> bool {
-        matches!(self, Self::Array(ArrayType { element: ArrayElement::Scalar(_), .. }))
+        matches!(
+            self,
+            Self::Array(ArrayType {
+                element: ArrayElement::Scalar(_),
+                ..
+            })
+        )
     }
 }
 

@@ -21,6 +21,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let mut program = Program::new();
     program.parse(&std::fs::read_to_string(&file)?)?;
-    print!("{}", squin::emit::dot::emit(&program, "kernel", "main", view)?);
+    print!(
+        "{}",
+        squin::emit::dot::emit(&program, "kernel", "main", view)?
+    );
     Ok(())
 }

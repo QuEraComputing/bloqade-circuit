@@ -50,31 +50,6 @@ pub struct Pack {
     pub register: ResultValue,
 }
 
-/// Divide `register` into the elements before `index` and the other elements.
-///
-/// The index is an attribute, so the types of both parts are fixed.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[kirin(builders, type = SquinType)]
-#[chumsky(format = "$split({index}) {register} -> {before:type}, {after:type}")]
-pub struct Split {
-    pub index: usize,
-    pub register: SSAValue,
-    pub before: ResultValue,
-    pub after: ResultValue,
-}
-
-/// Consume two registers and form one register of `first` and then `second`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[kirin(builders, type = SquinType)]
-#[chumsky(format = "$join {first}, {second} -> {register:type}")]
-pub struct Join {
-    pub first: SSAValue,
-    pub second: SSAValue,
-    pub register: ResultValue,
-}
-
 /// Return `register` and the number of qubits that it holds.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -109,8 +84,6 @@ pub enum RegisterOp {
     AllocRegister(AllocRegister),
     FreeRegister(FreeRegister),
     Pack(Pack),
-    Split(Split),
-    Join(Join),
     LengthOf(LengthOf),
     MeasureRegister(MeasureRegister),
 }
@@ -119,8 +92,6 @@ delegate!(RegisterOp {
     AllocRegister,
     FreeRegister,
     Pack,
-    Split,
-    Join,
     LengthOf,
     MeasureRegister,
 });

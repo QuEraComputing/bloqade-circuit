@@ -28,7 +28,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn run(program: &Program, shots: usize) -> Result<(), Box<dyn std::error::Error>> {
     use ppvm_vihaco::measurements::MeasurementOutcome;
     let path = std::env::temp_dir().join(format!("squin-{}.ssb", std::process::id()));
-    std::fs::write(&path, squin::emit::ppvm::bytecode(program, "kernel", "main")?)?;
+    std::fs::write(
+        &path,
+        squin::emit::ppvm::bytecode(program, "kernel", "main")?,
+    )?;
     let path_text = path.to_str().ok_or("The temporary path is not UTF-8.")?;
     let mut counts = std::collections::BTreeMap::<String, usize>::new();
     for _ in 0..shots {

@@ -72,23 +72,29 @@ fn an_update_moves_a_fresh_qubit_into_the_register() {
 }
 
 #[test]
-fn pack_split_and_join_keep_the_order_of_the_qubits() {
+fn pack_keeps_the_order_of_the_qubits_and_take_reads_one() {
     let pipeline = program(
         "",
         "%a = alloc;
          %b = alloc;
          %c = alloc;
-         %r0 = pack %a, %b, %c -> Array[Qubit; 3];
-         %front, %back = split(1) %r0 -> Array[Qubit; 1], Array[Qubit; 2];
-         %r1 = join %back, %front -> Array[Qubit; 3];
-         %r2, %len = length %r1 -> Array[Qubit; 3];
-         free_register %r2;
+         %r0 = pack %b, %c, %a -> Array[Qubit; 3];
+         %r1, %len = length %r0 -> Array[Qubit; 3];
+         %two = constant 2 -> u64;
+         %r2, %q = array.take(%r1, %two):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
+         %r3 = array.set(%r2, %two, %q):Array[Qubit; 3] -> Array[Qubit; 3];
+         free_register %r3;
          %n = constant 0 -> Int;",
     );
     let addresses = address::analyze(&pipeline, "kernel", "main").unwrap();
-    let [a, b, c, r1, n] = facts(&pipeline, &addresses, &["%a", "%b", "%c", "%r1", "%len"])
-        .try_into()
-        .unwrap();
+    let [a, b, c, r1, q, n] = facts(
+        &pipeline,
+        &addresses,
+        &["%a", "%b", "%c", "%r1", "%q", "%len"],
+    )
+    .try_into()
+    .unwrap();
     assert_eq!(r1.qubits().unwrap(), [qubit(&b), qubit(&c), qubit(&a)]);
+    assert_eq!(qubit(&q), qubit(&a));
     assert_eq!(n, Address::Int(3));
 }

@@ -52,7 +52,6 @@ fn broken(text: &str) -> Vec<Rule> {
 }
 
 /// Return the kernel text of `body` with a `@kernel` stage, as `common::check` reads it.
-#[cfg(feature = "ppvm")]
 fn text(body: &str) -> String {
     let signature = "fn @main() -> Int";
     format!(
@@ -79,11 +78,39 @@ fn the_verifier_rejects_a_qubit_with_two_uses_and_a_set_into_a_full_element() {
 }
 
 #[test]
+fn the_verifier_keeps_run_time_holes_exact() {
+    let unmatched = FLIP_ALL.replace(
+        "%r1 = array.set(%hole, %i, %q1)",
+        "%c1 = constant 1 -> u64;\n%j = add %i, %c1 -> u64;\n%r1 = array.set(%hole, %j, %q1)",
+    );
+    assert!(broken(&text(&unmatched)).contains(&Rule::Hole));
+    let second = FLIP_ALL.replace(
+        "%q1 = x %q;",
+        "%c1 = constant 1 -> u64;\n%h2, %p = array.take(%hole, %c1):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;\n%q1 = x %q;\nfree %p;",
+    );
+    assert!(broken(&text(&second)).contains(&Rule::Hole));
+}
+
+#[test]
+fn the_verifier_rejects_a_register_with_a_hole_as_a_loop_input() {
+    let early = FLIP_ALL
+        .replace(
+            "%r2 = for %start..%n step %one (%r0)",
+            "%r9, %t = array.take(%r0, %one):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;\nfree %t;\n%r2 = for %start..%n step %one (%r9)",
+        );
+    assert!(broken(&text(&early)).contains(&Rule::Hole));
+}
+
+#[test]
 fn a_take_at_a_run_time_index_reads_its_qubit_from_the_register_table() {
     let program = common::kernel("", FLIP_ALL);
     let text = squin::emit::ppvm::emit(&program, "kernel", "main").unwrap();
     let program = common::instructions(&text);
-    for line in ["cpu::cpu.heap_alloc 3", "cpu::cpu.get_item", "cpu::cpu.load u64"] {
+    for line in [
+        "cpu::cpu.heap_alloc 3",
+        "cpu::cpu.get_item",
+        "cpu::cpu.load u64",
+    ] {
         assert!(program.contains(line), "{line}\n{program}");
     }
 }

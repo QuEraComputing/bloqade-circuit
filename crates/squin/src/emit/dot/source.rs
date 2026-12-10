@@ -90,7 +90,9 @@ impl Kind {
     pub(super) fn of(ty: SquinType) -> Self {
         match ty {
             SquinType::Qubit => Kind::Qubit,
-            SquinType::Array(array) if matches!(array.element, ArrayElement::Scalar(_)) => Kind::Register,
+            SquinType::Array(array) if matches!(array.element, ArrayElement::Scalar(_)) => {
+                Kind::Register
+            }
             _ => Kind::Classical,
         }
     }

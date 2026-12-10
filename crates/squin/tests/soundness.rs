@@ -51,7 +51,10 @@ impl Builder {
     fn new(seed: u64) -> Self {
         let mut lines = vec![format!("%n = constant {SIZE} -> Int;")];
         lines.extend((0..SIZE).map(|index| format!("%i{index} = constant {index} -> u64;")));
-        lines.push(format!("%r = alloc_register({SIZE}) -> {};", register_type()));
+        lines.push(format!(
+            "%r = alloc_register({SIZE}) -> {};",
+            register_type()
+        ));
         Self {
             random: Random(seed),
             lines,
@@ -87,7 +90,9 @@ impl Builder {
     }
 
     fn gate(&mut self) {
-        let Some(qubit) = self.take_qubit() else { return };
+        let Some(qubit) = self.take_qubit() else {
+            return;
+        };
         let next = self.name("w");
         self.lines.push(format!("{next} = h {qubit};"));
         self.qubits.push(next);

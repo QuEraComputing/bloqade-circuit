@@ -44,7 +44,10 @@ impl Scan {
     /// Record the phase of `gate` if it has one, and give each output qubit its parity.
     fn gate(&mut self, statement: Statement, gate: &Gate) {
         let threads = gate.threads();
-        let inputs: Vec<Parity> = threads.iter().map(|(qubit, _)| self.parity(*qubit)).collect();
+        let inputs: Vec<Parity> = threads
+            .iter()
+            .map(|(qubit, _)| self.parity(*qubit))
+            .collect();
         let outputs = if let Some(phase) = phase(gate) {
             self.record(statement, phase, &inputs[0]);
             inputs

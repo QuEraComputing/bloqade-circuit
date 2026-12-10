@@ -23,7 +23,8 @@ pub mod verify;
 
 pub use ir::traits::{Pairs, Threads};
 pub use ir::types::{
-    ArithType, ArithValue, ArrayElement, ArrayType, Basis, PrimitiveType, QubitType, Scalar, SquinType, VectorType,
+    ArithType, ArithValue, ArrayElement, ArrayType, Basis, PrimitiveType, QubitType, Scalar,
+    SquinType, VectorType,
 };
 pub use ir::{Program, Squin, SquinStage};
 pub use verify::{Rule, Violation, verify};

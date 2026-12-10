@@ -3,7 +3,12 @@
 //! The pass writes ideal kernels into noisy ones. After a gate on two
 //! qubits, it adds `depolarize2` with the two-qubit probability. After any
 //! other gate, it adds `depolarize` with the one-qubit probability on each
-//! qubit of the gate. A probability of 0 adds no channel.
+//! qubit of the gate, including each qubit of a gate on three qubits such as
+//! `ccz`. A probability of 0 adds no channel. Each graph gets at most one
+//! constant for each of the two probabilities, and every channel in that
+//! graph reads it.
+
+use std::collections::HashMap;
 
 use kirin::prelude::*;
 use kirin_arith::ArithType;
@@ -29,17 +34,38 @@ pub(super) fn apply(
     model: NoiseModel,
 ) -> Result<usize, RewriteError> {
     let stage = rewriter.stage();
-    let gates: Vec<(Statement, Vec<SSAValue>)> = query::all_graphs(stage)
+    let gates: Vec<(DiGraph, Statement, Vec<SSAValue>)> = query::all_graphs(stage)
         .into_iter()
-        .flat_map(|graph| graph.expect_info(stage).nodes().collect::<Vec<_>>())
-        .filter(|node| matches!(node.definition(stage), Squin::Gate(_)))
-        .map(|node| (node, node.results(stage).map(|r| (*r).into()).collect()))
+        .flat_map(|graph| {
+            let nodes = graph.expect_info(stage).nodes();
+            nodes.map(move |node| (graph, node)).collect::<Vec<_>>()
+        })
+        .filter(|(_, node)| matches!(node.definition(stage), Squin::Gate(_)))
+        .map(|(graph, node)| {
+            let qubits = node.results(stage).map(|r| (*r).into()).collect();
+            (graph, node, qubits)
+        })
         .collect();
+    // The key is the graph and whether the constant holds the two-qubit probability.
+    let mut constants: HashMap<(DiGraph, bool), SSAValue> = HashMap::new();
+    let mut probability = |rewriter: &mut Rewriter<'_, Squin>, graph, gate, two| {
+        if let Some(p) = constants.get(&(graph, two)) {
+            return Ok(*p);
+        }
+        let value = if two {
+            model.two_qubit
+        } else {
+            model.one_qubit
+        };
+        let p = constant(rewriter, gate, value)?;
+        constants.insert((graph, two), p);
+        Ok::<_, RewriteError>(p)
+    };
     let mut channels = 0;
-    for (gate, qubits) in gates {
+    for (graph, gate, qubits) in gates {
         match qubits[..] {
             [first, second] if model.two_qubit > 0.0 => {
-                let p = constant(rewriter, gate, model.two_qubit)?;
+                let p = probability(rewriter, graph, gate, true)?;
                 let (first_out, second_out) = (qubit(rewriter), qubit(rewriter));
                 let channel = Depolarize2 {
                     p,
@@ -56,7 +82,7 @@ pub(super) fn apply(
             }
             [_, _] => {}
             _ if model.one_qubit > 0.0 => {
-                let p = constant(rewriter, gate, model.one_qubit)?;
+                let p = probability(rewriter, graph, gate, false)?;
                 for qubit_in in qubits {
                     let qubit_out = qubit(rewriter);
                     let channel = Depolarize {

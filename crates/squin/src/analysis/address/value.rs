@@ -101,28 +101,6 @@ impl QuantumValue for Address {
             .map_or(Address::Top, Address::Register)
     }
 
-    fn split_at(register: &Self, index: usize) -> (Self, Self) {
-        match register {
-            Address::Register(qubits) if index <= qubits.len() => {
-                let (before, after) = qubits.split_at(index);
-                (
-                    Address::Register(before.to_vec()),
-                    Address::Register(after.to_vec()),
-                )
-            }
-            _ => (Address::Top, Address::Top),
-        }
-    }
-
-    fn concatenated(first: &Self, second: &Self) -> Self {
-        match (first, second) {
-            (Address::Register(first), Address::Register(second)) => {
-                Address::Register(first.iter().chain(second).copied().collect())
-            }
-            _ => Address::Top,
-        }
-    }
-
     fn length(register: &Self) -> Self {
         match register {
             Address::Register(qubits) => Address::Int(qubits.len() as i64),

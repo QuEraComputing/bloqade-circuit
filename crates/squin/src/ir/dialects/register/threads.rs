@@ -6,7 +6,7 @@ use super::*;
 use crate::ir::macros::no_threads;
 use crate::ir::traits::{Pairs, Threads};
 
-no_threads!(AllocRegister, FreeRegister, Pack, Split, Join, MeasureRegister);
+no_threads!(AllocRegister, FreeRegister, Pack, MeasureRegister);
 
 impl Threads for LengthOf {
     fn threads(&self) -> Pairs {

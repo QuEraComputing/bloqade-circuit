@@ -10,8 +10,8 @@ use kirin_interpreter::Interpretable;
 
 use crate::ir::dialects::{array, control, gate, noise, qubit, register, vector};
 use crate::ir::dialects::{
-    control::Control, gate::Gate, kernel::Kernel, noise::NoiseOp,
-    array::ArrayOp, qubit::QubitOp, register::RegisterOp, vector::VectorOp,
+    array::ArrayOp, control::Control, gate::Gate, kernel::Kernel, noise::NoiseOp, qubit::QubitOp,
+    register::RegisterOp, vector::VectorOp,
 };
 use crate::ir::macros::delegate;
 use crate::ir::types::{Scalar, SquinType};
@@ -39,8 +39,6 @@ pub enum Squin {
         register::AllocRegister,
         register::FreeRegister,
         register::Pack,
-        register::Split,
-        register::Join,
         register::LengthOf,
         register::MeasureRegister
     ))]

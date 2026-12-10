@@ -30,12 +30,6 @@ pub trait QuantumValue: Sized {
     /// Return the register that holds `qubits` in order.
     fn packed(qubits: Vec<Self>) -> Self;
 
-    /// Return the elements of `register` before `index`, and the other elements.
-    fn split_at(register: &Self, index: usize) -> (Self, Self);
-
-    /// Return the register of the elements of `first` and then of `second`.
-    fn concatenated(first: &Self, second: &Self) -> Self;
-
     /// Return the number of qubits of `register`.
     fn length(register: &Self) -> Self;
 

@@ -5,9 +5,7 @@ use kirin_interpreter::dialect::{
 };
 
 use crate::analysis::QuantumValue;
-use crate::ir::dialects::register::{
-    AllocRegister, FreeRegister, Join, LengthOf, MeasureRegister, Pack, Split,
-};
+use crate::ir::dialects::register::{AllocRegister, FreeRegister, LengthOf, MeasureRegister, Pack};
 
 impl<I> Interpretable<I, ForwardEval> for AllocRegister
 where
@@ -36,32 +34,6 @@ where
         let qubits = self.qubits.iter().map(|qubit| interp.read(*qubit));
         let register = I::Value::packed(qubits.collect::<Result<_, _>>()?);
         interp.write(self.register, register)?;
-        Ok(SparseForwardEffect::Next)
-    }
-}
-
-impl<I> Interpretable<I, ForwardEval> for Split
-where
-    I: SparseForwardInterp,
-    I::Value: QuantumValue,
-{
-    fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
-        let register = interp.read(self.register)?;
-        let (before, after) = I::Value::split_at(&register, self.index);
-        interp.write(self.before, before)?;
-        interp.write(self.after, after)?;
-        Ok(SparseForwardEffect::Next)
-    }
-}
-
-impl<I> Interpretable<I, ForwardEval> for Join
-where
-    I: SparseForwardInterp,
-    I::Value: QuantumValue,
-{
-    fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
-        let (first, second) = (interp.read(self.first)?, interp.read(self.second)?);
-        interp.write(self.register, I::Value::concatenated(&first, &second))?;
         Ok(SparseForwardEffect::Next)
     }
 }

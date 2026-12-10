@@ -17,7 +17,9 @@ use crate::ir::types::{Scalar, SquinType};
 
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for Constant<Scalar, SquinType> {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        let ty = *SSAValue::from(self.result).expect_info(emitter.program).ty();
+        let ty = *SSAValue::from(self.result)
+            .expect_info(emitter.program)
+            .ty();
         let value = self.value.typed(ty).unwrap_or_else(|| self.value.clone());
         let text = match value {
             Scalar::Number(ArithValue::I64(value)) => format!("i64, {value}"),

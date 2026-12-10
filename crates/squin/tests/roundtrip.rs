@@ -30,9 +30,7 @@ const EVERY_STATEMENT: &str = "
     %hole, %b4 = array.take(%r2, %k):Array[Qubit; 3] -> Array[Qubit; 3], Qubit;
     %r3 = array.set(%hole, %k, %b3):Array[Qubit; 3] -> Array[Qubit; 3];
     %r4, %size = length %r3 -> Array[Qubit; 3];
-    %front, %back = split(1) %r4 -> Array[Qubit; 1], Array[Qubit; 2];
-    %r5 = join %front, %back -> Array[Qubit; 3];
-    %bits = measure_register Z %r5 -> Array[Bool; 3];
+    %bits = measure_register Z %r4 -> Array[Bool; 3];
     %c0 = alloc;
     %c1 = if %flag (%c0) then digraph ^then(%t: Qubit) {
       yield %t;

@@ -32,7 +32,9 @@ impl<'a> Interpretable<DotEmitter<'a>, EmitDot> for array::Take {
             None => register.all(),
         };
         let label = format!("{}[{}]", register.text, emitter.text(self.index));
-        emitter.sources.insert(self.result.into(), Source::new(label, from));
+        emitter
+            .sources
+            .insert(self.result.into(), Source::new(label, from));
         emitter.sources.insert(self.array_out.into(), register);
         Ok(())
     }

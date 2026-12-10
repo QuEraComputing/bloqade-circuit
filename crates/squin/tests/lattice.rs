@@ -33,10 +33,7 @@ fn samples() -> Vec<SquinType> {
         .map(SquinType::Number),
     );
     for len in lengths {
-        for element in [
-            PrimitiveType::Bool,
-            PrimitiveType::Number(ArithType::I64),
-        ] {
+        for element in [PrimitiveType::Bool, PrimitiveType::Number(ArithType::I64)] {
             types.push(SquinType::array(element, len));
         }
         types.push(SquinType::register(len));
@@ -80,10 +77,7 @@ fn each_type_prints_to_text_that_parses_to_the_same_type() {
 
 #[test]
 fn a_register_type_prints_its_element_and_shape() {
-    assert_eq!(
-        SquinType::register(3).to_string(),
-        "Array[Qubit; 3]"
-    );
+    assert_eq!(SquinType::register(3).to_string(), "Array[Qubit; 3]");
 }
 
 #[test]

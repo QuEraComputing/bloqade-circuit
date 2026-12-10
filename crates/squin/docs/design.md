@@ -66,7 +66,7 @@ pub enum Squin {
 | `control` | `if`, `for`, `while` |
 | `qubit` | `alloc`, `free`, `measure`, `reset` |
 | `gate` | `x`, `y`, `z`, `h`, `s`, `t`, `sqrt_x`, `sqrt_y` and their adjoints, `rx`, `ry`, `rz`, `u3`, `phased_xz`, `cx`, `cy`, `cz`, `swap`, `ccz` |
-| `register` | `alloc_register`, `free_register`, `measure_register`, `pack`, `split`, `join`, `length` |
+| `register` | `alloc_register`, `free_register`, `measure_register`, `pack`, `length` |
 | `array` | `array.splat`, `array.get`, `array.take`, `array.set`, `array.and` |
 | `vector` | `vector.new`, `vector.get`, `vector.set`, `vector.len`, `vector.to_mask` |
 | `noise` | `depolarize`, `depolarize2`, `pauli_channel`, `pauli_channel2`, `qubit_loss`, `qubit_leakage`, `correlated_loss` |
@@ -123,7 +123,7 @@ The example injects an `rz` rotation. It repeats the attempt until the ancilla r
 
 The array and vector dialects follow the dialects of bloqade-qec. Each statement is pure and names its type after a colon. `array.get` copies a classical element. A qubit is linear, so `array.take` moves it out and leaves a hole, and `array.set` moves a qubit back into the hole.
 
-As in qec, the type fixes the length of an array, and an index is a `u64`. An `ArrayElement` is a `Scalar(QubitType)` or a `Primitive(PrimitiveType)`, and a vector holds primitives only. `alloc_register(n)` and `split(k)` take their numbers as attributes. Kirin's parser reads every integer literal as an `i64`, so the verifier accepts `constant 0 -> u64` and `Scalar::typed` gives the `u64` value.
+As in qec, the type fixes the length of an array, and an index is a `u64`. An `ArrayElement` is a `Scalar(QubitType)` or a `Primitive(PrimitiveType)`, and a vector holds primitives only. `alloc_register(n)` takes its size as an attribute. `pack` builds a register from loose qubits, and `array.take` and `array.set` move one qubit out and back in. Kirin's parser reads every integer literal as an `i64`, so the verifier accepts `constant 0 -> u64` and `Scalar::typed` gives the `u64` value.
 
 ```
 %zero = constant 0 -> u64;

@@ -20,7 +20,10 @@ fn within<C: TypeCheck>(typing: &mut C, index: SSAValue, n: usize) {
     if let Some(i) = typing.integer_constant(index)
         && !usize::try_from(i).is_ok_and(|i| i < n)
     {
-        typing.fail(index, format!("an index below the array length {n}, found {i}"));
+        typing.fail(
+            index,
+            format!("an index below the array length {n}, found {i}"),
+        );
     }
 }
 
@@ -58,7 +61,10 @@ impl Typed for Take {
         typing.expect(self.vector, SquinType::Array(self.typ));
         within(typing, self.index, self.typ.len);
         if !matches!(self.typ.element, ArrayElement::Scalar(_)) {
-            typing.fail(self.result, "a qubit. Copy a classical element with array.get");
+            typing.fail(
+                self.result,
+                "a qubit. Copy a classical element with array.get",
+            );
         }
         typing.exact(self.array_out, SquinType::Array(self.typ));
         typing.exact(self.result, self.typ.element.ty());

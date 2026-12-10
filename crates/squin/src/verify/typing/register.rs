@@ -2,7 +2,7 @@
 
 use super::{TypeCheck, Typed};
 use crate::ir::dialects::register::{
-    AllocRegister, FreeRegister, Join, LengthOf, MeasureRegister, Pack, RegisterOp, Split,
+    AllocRegister, FreeRegister, LengthOf, MeasureRegister, Pack, RegisterOp,
 };
 use crate::ir::types::{PrimitiveType, SquinType};
 use kirin_arith::ArithType;
@@ -11,8 +11,6 @@ delegate!(RegisterOp {
     AllocRegister,
     FreeRegister,
     Pack,
-    Split,
-    Join,
     LengthOf,
     MeasureRegister,
 });
@@ -41,31 +39,6 @@ impl Typed for Pack {
     fn check<C: TypeCheck>(&self, typing: &mut C) {
         typing.each(self.qubits.iter().copied(), SquinType::Qubit);
         holds(typing, self.register, self.qubits.len());
-    }
-}
-
-impl Typed for Split {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        let Some(size) = typing.register(self.register) else {
-            return;
-        };
-        if self.index > size {
-            typing.fail(self.register, format!("a register of at least {} qubits", self.index));
-            return;
-        }
-        holds(typing, self.before, self.index);
-        holds(typing, self.after, size - self.index);
-    }
-}
-
-impl Typed for Join {
-    fn check<C: TypeCheck>(&self, typing: &mut C) {
-        let inputs = [self.first, self.second].map(|input| typing.register(input));
-        if let [Some(first), Some(second)] = inputs {
-            holds(typing, self.register, first + second);
-        } else {
-            typing.register(self.register);
-        }
     }
 }
 

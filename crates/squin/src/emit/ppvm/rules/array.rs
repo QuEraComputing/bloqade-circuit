@@ -20,7 +20,9 @@ use crate::ir::dialects::{array, vector};
 /// ppvm has no indexed slot access, so the address analysis must know the index.
 fn position(emitter: &PpvmEmitter<'_>, index: SSAValue, count: usize) -> Result<usize, PpvmError> {
     let Address::Int(index) = emitter.addresses.of(index) else {
-        return Err(unsupported("a classical index that the analysis does not know"));
+        return Err(unsupported(
+            "a classical index that the analysis does not know",
+        ));
     };
     usize::try_from(index)
         .ok()
@@ -86,7 +88,13 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for array::Take {
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for array::Set {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
         if !self.typ.element.ty().is_linear() {
-            return replaced(emitter, self.vector, self.index, self.value, self.result.into());
+            return replaced(
+                emitter,
+                self.vector,
+                self.index,
+                self.value,
+                self.result.into(),
+            );
         }
         if matches!(emitter.addresses.of(self.index), Address::Int(_)) {
             return Ok(());
@@ -135,7 +143,13 @@ impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for vector::Get {
 
 impl<'a> Interpretable<PpvmEmitter<'a>, EmitPpvm> for vector::Set {
     fn interpret(&self, emitter: &mut PpvmEmitter<'a>) -> Result<(), PpvmError> {
-        replaced(emitter, self.vector, self.index, self.value, self.result.into())
+        replaced(
+            emitter,
+            self.vector,
+            self.index,
+            self.value,
+            self.result.into(),
+        )
     }
 }
 

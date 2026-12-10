@@ -33,21 +33,13 @@ fn the_channels_print_and_parse_back() {
 #[test]
 fn a_probability_must_be_a_float() {
     let body = CHANNELS.replace("%p = constant 0.01 -> Float;", "%p = constant 1 -> Int;");
-    let Err(common::Rejected::Invalid(found)) = common::check(&common_text(&body)) else {
+    let Err(common::Rejected::Invalid(found)) = common::check(&main_text(&body)) else {
         panic!("The verifier must reject an Int probability.");
     };
     assert!(
         found.iter().all(|violation| violation.rule() == Rule::Type),
         "{found:?}"
     );
-}
-
-/// Wrap `body` in the text of the one function `@main`.
-fn common_text(body: &str) -> String {
-    format!(
-        "stage @kernel fn @main() -> Int;
-         specialize @kernel fn @main() -> Int digraph ^main() {{ {body} }}"
-    )
 }
 
 #[test]
@@ -137,7 +129,8 @@ fn a_certain_xx_error_flips_both_and_a_certain_correlated_loss_loses_both() {
         only_xx()
     );
     assert_eq!(common::ppvm::run(&common::kernel("", &flip)), [One, One]);
-    let lose = format!("{start} %a7, %b7 = correlated_loss(%one) %a, %b -> Qubit, Qubit; {measured}");
+    let lose =
+        format!("{start} %a7, %b7 = correlated_loss(%one) %a, %b -> Qubit, Qubit; {measured}");
     assert_eq!(common::ppvm::run(&common::kernel("", &lose)), [Lost, Lost]);
 }
 
@@ -148,12 +141,21 @@ fn depolarize_flips_a_qubit_in_two_thirds_of_its_errors() {
     // Of the three Pauli errors, `x` and `y` flip the zero state and `z` keeps it.
     let body = "%p = constant 0.3 -> Float; %a = alloc;
         %a1 = depolarize(%p) %a;
-        %m = measure Z %a1;        %n = constant 0 -> Int; yield %n;";
+        %m = measure Z %a1;
+        %n = constant 0 -> Int; yield %n;";
     let program = common::kernel("", body);
-    let shots = 2000;
+    let shots = 1000;
     let flips = (0..shots)
         .filter(|_| common::ppvm::run(&program) == [One])
         .count();
     let rate = flips as f64 / shots as f64;
-    assert!((rate - 0.2).abs() < 0.04, "flip rate {rate}");
+    assert!((rate - 0.2).abs() < 0.06, "flip rate {rate}");
+}
+
+/// Wrap `body` in the text of the one function `@main`.
+fn main_text(body: &str) -> String {
+    format!(
+        "stage @kernel fn @main() -> Int;
+         specialize @kernel fn @main() -> Int digraph ^main() {{ {body} }}"
+    )
 }

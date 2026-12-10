@@ -121,7 +121,11 @@ fn a_second_take_from_one_element_fails() {
          %v1 = array.set(%h2, %i, %a):Array[Qubit; 2] -> Array[Qubit; 2];
          free %b;
          free_register %v1;";
-    assert!(hole_rules(body).contains(&Rule::Hole), "{:?}", hole_rules(body));
+    assert!(
+        hole_rules(body).contains(&Rule::Hole),
+        "{:?}",
+        hole_rules(body)
+    );
 }
 
 #[test]
@@ -139,8 +143,14 @@ fn a_measurement_of_a_register_with_a_hole_fails() {
          %bits = measure_register Z %h1 -> Array[Bool; 2];
 ";
     let found = violations("", &with_register(body));
-    assert_eq!(found.iter().map(|v| v.rule()).collect::<Vec<_>>(), [Rule::Hole]);
-    assert!(found[0].to_string().contains("%h1 has holes at 1"), "{found:?}");
+    assert_eq!(
+        found.iter().map(|v| v.rule()).collect::<Vec<_>>(),
+        [Rule::Hole]
+    );
+    assert!(
+        found[0].to_string().contains("%h1 has holes at 1"),
+        "{found:?}"
+    );
 }
 
 #[test]
@@ -156,5 +166,9 @@ fn an_index_past_the_end_fails() {
          %h1, %a = array.take(%r0, %two):Array[Qubit; 2] -> Array[Qubit; 2], Qubit;
          %r1 = array.set(%h1, %two, %a):Array[Qubit; 2] -> Array[Qubit; 2];
          free_register %r1;";
-    assert!(hole_rules(body).contains(&Rule::Type), "{:?}", hole_rules(body));
+    assert!(
+        hole_rules(body).contains(&Rule::Type),
+        "{:?}",
+        hole_rules(body)
+    );
 }
