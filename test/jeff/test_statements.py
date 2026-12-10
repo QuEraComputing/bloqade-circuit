@@ -251,9 +251,9 @@ def test_rejects_a_loop_body_of_the_wrong_arity():
     one = add(block, stmts.ConstInt(value=1)).result
     w = add(block, stmts.Alloc()).result
     body = ir.Block()
-    # The body has no argument for the carried wire.
+    # The body has no argument for the carried wire, so it yields a wire of its own.
     body.args.append_from(types.Int, "i")
-    body.stmts.append(stmts.Yield(w))
+    body.stmts.append(stmts.Yield(add(body, stmts.Alloc()).result))
     loop = add(block, stmts.For(lo, hi, one, (w,), ir.Region(body)))
     add(block, stmts.Free(loop.results[0]))
     with pytest.raises(ir.ValidationError, match="for-loop body arity mismatch"):
@@ -264,10 +264,14 @@ def test_rejects_a_branch_of_the_wrong_arity():
     block, _ = entry()
     zero = add(block, stmts.ConstInt(value=0)).result
     one = add(block, stmts.ConstInt(value=1)).result
-    # The branch has no argument for the input.
-    branch = ir.Region(ir.Block([stmts.Yield(one)]))
-    default = ir.Region(ir.Block([stmts.Yield(one)]))
-    picked = add(block, stmts.Switch(zero, (one,), [branch], default))
+    # The branch has no argument for the input, so it yields a constant of its own.
+    branch, default = ir.Block(), ir.Block()
+    branch.stmts.append(stmts.Yield(add(branch, stmts.ConstInt(value=1)).result))
+    default.stmts.append(stmts.Yield(add(default, stmts.ConstInt(value=1)).result))
+    picked = add(
+        block,
+        stmts.Switch(zero, (one,), [ir.Region(branch)], ir.Region(default)),
+    )
     with pytest.raises(ir.ValidationError, match="switch branch arity mismatch"):
         check(method(block, picked.results[0], types.Int))
 
@@ -346,7 +350,7 @@ def test_kirin_verify_checks_the_shape_of_a_loop():
     body = ir.Block()
     body.args.append_from(types.Int, "i")
     # The loop carries nothing, and the body yields one value.
-    body.stmts.append(stmts.Yield(zero))
+    body.stmts.append(stmts.Yield(add(body, stmts.ConstInt(value=0)).result))
     add(block, stmts.For(zero, zero, zero, (), ir.Region(body)))
     with pytest.raises(
         ir.ValidationError, match="for-loop body yields 1 values, expected 0"
@@ -405,9 +409,9 @@ def test_rejects_a_while_before_region_of_the_wrong_arity():
     block, _ = entry()
     one = add(block, stmts.ConstInt(value=1)).result
     before = ir.Block()  # The before block has no argument for the input.
-    bit = stmts.ConstInt(value=1, bitwidth=1)
-    before.stmts.append(bit)
-    before.stmts.append(stmts.Yield(bit.result, one))
+    bit = add(before, stmts.ConstInt(value=1, bitwidth=1)).result
+    carried = add(before, stmts.ConstInt(value=1)).result
+    before.stmts.append(stmts.Yield(bit, carried))
     after = ir.Block()
     after.args.append_from(types.Int, "out")
     after.stmts.append(stmts.Yield(after.args[0]))

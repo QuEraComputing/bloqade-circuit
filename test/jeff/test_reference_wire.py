@@ -1,6 +1,5 @@
 """Test the reference analysis on jeff wires, registers, loops, switches and calls."""
 
-import pytest
 from kirin import types
 
 from bloqade import jeff
@@ -19,10 +18,6 @@ from bloqade.analysis.reference import (
 from bloqade.jeff.analysis.wire import WireReferenceAnalysis
 
 from .build import add, entry, method, switch, for_loop, while_loop
-
-FIXPOINT = pytest.mark.skip(
-    reason="kirin solves a call that reaches itself as a fixpoint from 0.23"
-)
 
 
 def returned(mt):
@@ -142,7 +137,6 @@ def test_a_wire_inserted_into_its_own_slot_hands_the_register_on():
     )
 
 
-@FIXPOINT
 def test_a_call_that_only_returns_itself_has_no_reference():
     block, (q,) = entry(jeff.WireType)
     mt = method(block, (q,), jeff.WireType, inputs=(jeff.WireType,), name="rec")
@@ -154,7 +148,6 @@ def test_a_call_that_only_returns_itself_has_no_reference():
     assert ref == Bottom()
 
 
-@FIXPOINT
 def test_a_recursion_with_a_base_case_hands_its_wire_back():
     """`rec(n, w)` flips `w` and calls itself with `n - 1` until `n` is 0."""
     block, (n, w) = entry(types.Int, jeff.WireType)
@@ -186,7 +179,6 @@ def test_a_recursion_with_a_base_case_hands_its_wire_back():
     assert returned(mt) == (Whole(w), UNTRACKED)
 
 
-@FIXPOINT
 def test_a_mutually_recursive_call_that_only_returns_itself_has_no_reference():
     """`ping` calls `pong`, which calls `ping` again."""
     pong_block, (p,) = entry(jeff.WireType)

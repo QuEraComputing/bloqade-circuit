@@ -77,22 +77,6 @@ wheels = [
 ]
 
 [[package]]
-name = "beliefmatching"
-version = "0.2.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "ldpc" },
-    { name = "numpy" },
-    { name = "pymatching" },
-    { name = "sinter" },
-    { name = "stim" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/43/e4/5b5cc731a4507c7243a90c786390041ceb69dbe304ee17debd589049b6a0/beliefmatching-0.2.0.tar.gz", hash = "sha256:915175fc6ab4b73cfb948774ef06d71abc045a189dfb21cdf3dbd69389b111cc", size = 13472, upload-time = "2025-06-28T21:19:44.485Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f2/48/49f5bc2a7ac44226d07381ac553f44966bcee1f4c17d3688d960023ac228/beliefmatching-0.2.0-py3-none-any.whl", hash = "sha256:601e5511e34acd00daad6f421a229aa60f3ff58a1c8800f416b2ffa236c7a22a", size = 12740, upload-time = "2025-06-28T21:19:43.487Z" },
-]
-
-[[package]]
 name = "black"
 version = "26.10.1"
 source = { registry = "https://pypi.org/simple" }
@@ -199,12 +183,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bloqade-decoders", specifier = ">=0.4.0,<0.8.0" },
+    { name = "bloqade-decoders", specifier = ">=0.8.0,<0.9.0" },
     { name = "bloqade-tsim", marker = "extra == 'tsim'", specifier = ">=0.1.0" },
     { name = "cirq-core", marker = "extra == 'cirq'", specifier = ">=1.4.1" },
     { name = "cirq-core", extras = ["contrib"], marker = "extra == 'cirq'", specifier = ">=1.4.1" },
     { name = "jeff-format", marker = "extra == 'jeff'", specifier = ">=0.1.0,<0.2" },
-    { name = "kirin-toolchain", specifier = "~=0.22.11" },
+    { name = "kirin-toolchain", specifier = "~=0.23.0" },
     { name = "lark", marker = "extra == 'qasm2'", specifier = ">=1.2.2" },
     { name = "lark", marker = "extra == 'qasm3'", specifier = ">=1.2.2" },
     { name = "numba", marker = "extra == 'cirq'", specifier = ">=0.63.1" },
@@ -244,18 +228,18 @@ dev = [
 
 [[package]]
 name = "bloqade-decoders"
-version = "0.7.0"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "beliefmatching" },
     { name = "kirin-toolchain" },
     { name = "ldpc" },
     { name = "numpy" },
+    { name = "scipy" },
     { name = "stim" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c1/0d/758a2fbe43e916c018e2a632fca7a8a3ff62a0d78ec8b5235a9f4e67b208/bloqade_decoders-0.7.0.tar.gz", hash = "sha256:cc124043da78b45e8f4182766f57c3fac2361e0b8d6d4e3ff111357a9a93ce62", size = 186425, upload-time = "2026-10-21T17:59:33.297Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/36/4c/aff9666a85ac11e0089f64d5e2b14c5531c34161bad1caf84fb4824b9a53/bloqade_decoders-0.8.0.tar.gz", hash = "sha256:91c8056687c44b4ec8fa772c1419a37e8176727e9a851534409dccfcbb009153", size = 174290, upload-time = "2026-12-08T20:49:06.595Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fb/fc/1c040c2298bbfef1048a3f13d17bbd2ede8994ab62d753459483609145c0/bloqade_decoders-0.7.0-py3-none-any.whl", hash = "sha256:786eaba7b4c5c71ee773cd0a2ecbf4094112521b98d872075d5e4468db5a0bfc", size = 38112, upload-time = "2026-10-21T17:59:32.087Z" },
+    { url = "https://files.pythonhosted.org/packages/15/6b/ccbf9705ed47f4b4c59d14b2fe0e37fbe347a0f91d85dfb7c6537af022e7/bloqade_decoders-0.8.0-py3-none-any.whl", hash = "sha256:f25b4930903c0efcec8f035d1cf0d1490e04a77be24b57962d5e181d877e17da", size = 39783, upload-time = "2026-12-08T20:49:05.549Z" },
 ]
 
 [[package]]
@@ -1239,7 +1223,7 @@ wheels = [
 
 [[package]]
 name = "kirin-toolchain"
-version = "0.22.21"
+version = "0.23.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beartype" },
@@ -1247,9 +1231,9 @@ dependencies = [
     { name = "rich" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8d/19/549c28a4a841fac2ae082882576f709bf9472eb835b672f0c6849732c566/kirin_toolchain-0.22.21.tar.gz", hash = "sha256:6dc786414f5bc2e23b789fc680a813c490b49e1752236711d5eef978fd311aa1", size = 1287780, upload-time = "2026-10-14T23:40:35.719Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/86/3021e6b44dab724a25faa9f95f03b712211c551681ed66d6e611dd45da79/kirin_toolchain-0.23.0.tar.gz", hash = "sha256:253b97d349d1f4b948825073d0f9a7b65284b0ddbc6db11dc332686ac4575b35", size = 1330322, upload-time = "2026-12-07T18:53:48.87Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8c/7d/ebdceb3778787d3c9fda6fbe5d5e2fc8e112ddf9dc60f3e87a478184fbda/kirin_toolchain-0.22.21-py3-none-any.whl", hash = "sha256:0d43302628fcf12b2b0eb94b22ab5ff013b24b00af1503deca061d7ee80e8ffb", size = 273988, upload-time = "2026-10-14T23:40:33.98Z" },
+    { url = "https://files.pythonhosted.org/packages/6a/b1/e8bdae1cecccbe54dc8dc91664c2f65d76abbc2f0403e013ab24f6b424ef/kirin_toolchain-0.23.0-py3-none-any.whl", hash = "sha256:2874d6e8c2b0538c75489ae285cb68c73be1b2693ce525af928005b9e0210608", size = 294427, upload-time = "2026-12-07T18:53:47.37Z" },
 ]
 
 [[package]]

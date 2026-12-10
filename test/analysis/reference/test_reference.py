@@ -3,7 +3,6 @@
 import math
 from typing import Any
 
-import pytest
 from kirin import types
 from kirin.dialects import py, scf, func, ilist
 
@@ -24,10 +23,6 @@ from bloqade.squin.analysis.reference import (
 )
 
 QUBIT_LIST = ilist.IListType[QubitType, types.Any]
-
-FIXPOINT = pytest.mark.skip(
-    reason="kirin solves a call that reaches itself as a fixpoint from 0.23"
-)
 
 
 def refs_of(kernel):
@@ -238,7 +233,6 @@ def test_a_returned_register_keeps_its_static_length():
     assert repr(first) == "Slot(%qs = make_pair()[0], 1)"
 
 
-@FIXPOINT
 def test_a_recursive_call_hands_its_qubit_back():
     @squin.kernel
     def rec(q: Qubit, n: int) -> Qubit:
