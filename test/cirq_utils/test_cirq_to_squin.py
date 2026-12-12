@@ -608,3 +608,36 @@ def test_squin_annotations_are_ignored_when_emitting_cirq():
     assert len(operations) == 2
     assert isinstance(operations[0].gate, cirq.HPowGate)
     assert isinstance(operations[1].gate, cirq.MeasurementGate)
+
+
+def test_circuit_operation_qubit_map():
+    # Regression for #873
+    q0, q1 = cirq.LineQubit.range(2)
+    sub = cirq.CircuitOperation(cirq.FrozenCircuit(cirq.H(q0))).with_qubits(q1)
+    circuit = cirq.Circuit(cirq.X(q0), sub)
+
+    ops = list(emit_circuit(load_circuit(circuit)).all_operations())
+
+    assert ops == [cirq.X(q0), cirq.H(q1)]
+
+
+def test_circuit_operation_inverse():
+    q = cirq.LineQubit(0)
+    sub = cirq.CircuitOperation(
+        cirq.FrozenCircuit(cirq.S(q), cirq.T(q)), repetitions=-1
+    )
+
+    emitted = emit_circuit(load_circuit(cirq.Circuit(sub)))
+
+    expected = cirq.Circuit(cirq.T(q) ** -1, cirq.S(q) ** -1)
+    assert cirq.allclose_up_to_global_phase(
+        cirq.unitary(emitted), cirq.unitary(expected)
+    )
+
+
+@pytest.mark.parametrize("reps", [2, -2])
+def test_circuit_operation_repetitions_not_supported(reps):
+    q = cirq.LineQubit(0)
+    sub = cirq.CircuitOperation(cirq.FrozenCircuit(cirq.H(q)), repetitions=reps)
+    with pytest.raises(Exception):
+        load_circuit(cirq.Circuit(sub))
