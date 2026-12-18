@@ -31,7 +31,7 @@ class Circuit(_Circuit):
 
         This class inherits from `tsim.Circuit`. For the full API reference of
         the underlying circuit class, see:
-        https://queracomputing.github.io/tsim/latest/reference/tsim/circuit/
+        https://bloqade.quera.com/docs/reference/tsim/stable/generated/tsim/circuit/~class/Circuit/
 
         Args:
             kernel: The kernel to compile into a tsim.Circuit, or a STIM program
