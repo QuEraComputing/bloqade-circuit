@@ -5,6 +5,9 @@ for bloqade-circuit. You can write quantum programs using Python decorators or p
 OpenQASM 3.0 source strings/files, then convert them to the squin IR for further
 compilation and execution.
 
+See the [OpenQASM conversion guide](https://bloqade.quera.com/docs/program/conversions/qasm/)
+and the [`bloqade.qasm3` API reference](https://bloqade.quera.com/docs/reference/bloqade/stable/generated/bloqade/qasm3/).
+
 ## Getting Started
 
 ### Writing programs with Python decorators

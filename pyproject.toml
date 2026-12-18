@@ -21,6 +21,10 @@ dependencies = [
     "pyqrack-cpu>=2.0.0,<2.31.1",  # 2.31.1+ links unbundled OpenBLAS, see #933
 ]
 
+[project.urls]
+Documentation = "https://bloqade.quera.com/docs/program/"
+"API Reference" = "https://bloqade.quera.com/docs/reference/bloqade/stable/express/"
+
 [project.optional-dependencies]
 qasm3 = [
     "openqasm3[all]~=1.0.1",

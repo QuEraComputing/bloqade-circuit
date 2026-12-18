@@ -1,6 +1,7 @@
 # Contributing
 
-Please see [Installation](install.md) for instructions on how to set up your development environment.
+For SDK installation, see the [Bloqade installation guide](https://bloqade.quera.com/docs/start/installation/).
+To work on Bloqade Circuit itself, run `uv sync` from the root of this repository.
 
 ## AI policy
 
@@ -51,13 +52,12 @@ good-to-have practices:
 
 ## Documentation
 
-We use `just` for managing command line tools and scripts. It should be installed when you run `uv sync`. To build the documentation, simply run:
-
-```bash
-just doc
-```
-
-This will launch a local server to preview the documentation. You can also run `just doc-build` to build the documentation without launching the server.
+The [programming guide](https://bloqade.quera.com/docs/program/) and
+[circuit API reference](https://bloqade.quera.com/docs/reference/bloqade/stable/express/)
+are published with the Bloqade SDK. To correct a generated API entry, edit the
+corresponding docstring in this repository. See the
+[documentation contribution guide](https://bloqade.quera.com/docs/start/contributing/#documentation)
+for reporting issues and previewing website changes.
 
 ## License
 
