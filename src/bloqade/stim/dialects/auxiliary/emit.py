@@ -22,6 +22,9 @@ class EmitStimAuxMethods(MethodTable):
     ):
 
         out: str = f"{stmt.value:.8f}"
+        # Keep existing output when it preserves the numeric value.
+        if float(out) != stmt.value:
+            out = repr(float(stmt.value))
 
         return (out,)
 
