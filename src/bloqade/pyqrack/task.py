@@ -9,6 +9,7 @@ from bloqade.task import AbstractSimulatorTask
 from bloqade.pyqrack.reg import QubitState, PyQrackQubit
 from bloqade.pyqrack.base import (
     MemoryABC,
+    StackMemory,
     PyQrackInterpreter,
 )
 
@@ -24,6 +25,7 @@ class PyQrackSimulatorTask(AbstractSimulatorTask[Param, RetType, MemoryType]):
     pyqrack_interp: PyQrackInterpreter[MemoryType]
 
     def run(self) -> RetType:
+        """Execute the kernel once with fresh simulator memory."""
         _, ret = self.pyqrack_interp.run(
             self.kernel,
             *self.args,
@@ -33,6 +35,7 @@ class PyQrackSimulatorTask(AbstractSimulatorTask[Param, RetType, MemoryType]):
 
     @property
     def state(self) -> MemoryType:
+        """Return the interpreter memory holding the latest simulator register."""
         return self.pyqrack_interp.memory
 
     def state_vector(self) -> list[complex]:
@@ -106,6 +109,61 @@ class PyQrackSimulatorTask(AbstractSimulatorTask[Param, RetType, MemoryType]):
             key: value / len(results) for key, value in Counter(results).items()
         }  # Normalize to probabilities
         return data
+
+    def sample_terminal(self, shots: int = 1) -> dict[RetType, float]:
+        """Estimate probabilities, reusing deterministic evolution when possible.
+
+        Supports one ordered, full-register `squin.broadcast.measure` returned
+        directly on default stack memory (up to 64 qubits). The recognized
+        subset includes H, X, CX, Rx, Ry, Rz, broadcast Rx and range loops.
+        Other kernels use independent runs as in batch_run. The final shot
+        collapses the register normally. Native PyQrack measurement sampling
+        does not use the device's NumPy noise generator or guarantee replay of
+        a seeded sequence. Use batch_run for per-shot execution.
+        """
+        if type(shots) is not int or shots <= 1:
+            return self.batch_run(shots)
+
+        from bloqade.pyqrack.sampling import (
+            TerminalSampler,
+            supports_sampling,
+            terminal_measurement,
+        )
+
+        if (
+            type(self.pyqrack_interp) is not PyQrackInterpreter
+            or type(self.state) is not StackMemory
+            or not supports_sampling(self.state)
+            or any(
+                type(x) not in (int, float) for x in (*self.args, *self.kwargs.values())
+            )
+            or (terminal := terminal_measurement(self.kernel)) is None
+        ):
+            return self.batch_run(shots)
+
+        sampler = TerminalSampler(
+            self.kernel.dialects,
+            memory=self.state,
+            terminal=terminal,
+            shots=shots,
+            max_depth=self.pyqrack_interp.max_depth,
+            max_python_recursion_depth=self.pyqrack_interp.max_python_recursion_depth,
+            debug=self.pyqrack_interp.debug,
+            rng_state=self.pyqrack_interp.rng_state,
+            loss_m_result=self.pyqrack_interp.loss_m_result,
+        )
+        sampler.global_measurement_id = self.pyqrack_interp.global_measurement_id
+        _, result = sampler.run(self.kernel, *self.args, **self.kwargs)
+        self.pyqrack_interp.global_measurement_id = sampler.global_measurement_id
+        counts = sampler.outcomes()
+        counts[tuple(result)] += 1
+        if not sampler.counts:
+            # A partial or reordered register failed the runtime check. Retain
+            # the first shot and execute the rest independently.
+            counts.update(tuple(cast(IList, self.run())) for _ in range(shots - 1))
+        return {
+            cast(RetType, outcome): count / shots for outcome, count in counts.items()
+        }
 
     def batch_state(
         self, shots: int = 1, qubit_map: None = None
