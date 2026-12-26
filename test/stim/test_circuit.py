@@ -62,3 +62,15 @@ def test_circuit_with_leakage():
         str(circuit)
         == "X 0\nI_ERROR[leakage](0.1, 0.1) 0\nI_ERROR[leakage](0.2, 0.2) 0 1"
     )
+
+
+def test_circuit_preserves_noise_probabilities():
+    @kernel
+    def main():
+        q = squin.qalloc(2)
+        squin.depolarize(1e-9, q[0])
+        squin.depolarize2(0.123456789, q[0], q[1])
+
+    circuit = Circuit(main)
+    assert circuit[0].gate_args_copy() == [1e-9]
+    assert circuit[1].gate_args_copy() == [0.123456789]
