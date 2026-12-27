@@ -1,4 +1,29 @@
-from bloqade.decoders.dialects import annotate as annotate  # noqa: D104
+"""Build quantum circuits in Python with SQUIN.
+
+- Allocate qubits and apply gates to individual qubits or whole registers.
+- Add noise channels to model errors.
+- Measure qubits and return the results.
+
+Decorate a Python function with `@squin.kernel` to compile it into a circuit.
+This example prints the instructions that prepare and measure a Bell pair.
+
+```python
+from bloqade import squin
+
+
+@squin.kernel
+def bell_pair():
+    q = squin.qalloc(2)
+    squin.h(q[0])
+    squin.cx(q[0], q[1])
+    return squin.broadcast.measure(q)
+
+
+bell_pair.print()
+```
+"""
+
+from bloqade.decoders.dialects import annotate as annotate
 from bloqade.decoders.dialects.annotate import (
     set_detector as set_detector,
     set_observable as set_observable,
