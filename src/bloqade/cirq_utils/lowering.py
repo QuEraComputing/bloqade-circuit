@@ -417,6 +417,12 @@ class Squin(lowering.LoweringABC[cirq.Circuit]):
         self, state: lowering.State[cirq.Circuit], node: cirq.GateOperation
     ) -> ir.Statement:
         """Lower a Cirq measurement and bind its result key."""
+        if any(node.gate.invert_mask):
+            raise lowering.BuildError(
+                "Cirq invert_mask is unsupported. For terminal readout only, "
+                "omit the mask and flip the indicated columns in measurement "
+                "order after sampling."
+            )
         qubits = self.lower_qubit_getindices(state, node.qubits)
         stmt = state.current_frame.push(qubit.stmts.Measure(qubits))
 

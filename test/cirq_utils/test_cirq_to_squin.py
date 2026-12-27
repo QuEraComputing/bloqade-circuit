@@ -3,7 +3,7 @@ import math
 import cirq
 import numpy as np
 import pytest
-from kirin import types
+from kirin import types, lowering
 from kirin.passes import inline
 from kirin.dialects import ilist
 
@@ -269,6 +269,34 @@ def test_nesting_lowered_circuit():
     inline.InlinePass(main.dialects)(main)
 
     main.print()
+
+
+def test_reject_partial_measurement_invert_mask():
+    q = cirq.LineQubit.range(3)
+    circuit = cirq.Circuit(cirq.measure(q[2], q[0], q[1], invert_mask=(False, True)))
+
+    with pytest.raises(lowering.BuildError, match="invert_mask.*terminal"):
+        load_circuit(circuit)
+
+
+def test_reject_inverted_measurement_before_classical_control():
+    a, b = cirq.LineQubit.range(2)
+    circuit = cirq.Circuit(
+        cirq.measure(a, key="m", invert_mask=(True,)),
+        cirq.X(b).with_classical_controls("m"),
+    )
+
+    with pytest.raises(lowering.BuildError, match="invert_mask"):
+        load_circuit(circuit)
+
+
+@pytest.mark.parametrize("mask", [(), (False,), (False, False)])
+def test_measurement_without_inversions(mask):
+    a, b = cirq.LineQubit.range(2)
+    circuit = cirq.Circuit(cirq.X(a), cirq.measure(b, a, invert_mask=mask))
+    restored = emit_circuit(load_circuit(circuit))
+    (bits,) = cirq.Simulator().run(restored, repetitions=1).measurements.values()
+    assert bits.tolist() == [[0, 1]]
 
 
 def test_classical_control(run_sim: bool = False):
