@@ -275,7 +275,7 @@ def test_reject_partial_measurement_invert_mask():
     q = cirq.LineQubit.range(3)
     circuit = cirq.Circuit(cirq.measure(q[2], q[0], q[1], invert_mask=(False, True)))
 
-    with pytest.raises(lowering.BuildError, match="invert_mask.*terminal"):
+    with pytest.raises(lowering.BuildError, match="invert_mask.*full_invert_mask"):
         load_circuit(circuit)
 
 
@@ -286,7 +286,7 @@ def test_reject_inverted_measurement_before_classical_control():
         cirq.X(b).with_classical_controls("m"),
     )
 
-    with pytest.raises(lowering.BuildError, match="invert_mask"):
+    with pytest.raises(lowering.BuildError, match="invert_mask.*later operation"):
         load_circuit(circuit)
 
 
