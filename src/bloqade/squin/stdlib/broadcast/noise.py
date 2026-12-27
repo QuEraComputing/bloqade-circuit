@@ -54,14 +54,26 @@ def single_qubit_pauli_channel(
     px: float, py: float, pz: float, qubits: ilist.IList[Qubit, Any]
 ) -> None:
     """
-    Apply a Pauli error channel with weighted `px, py, pz`. No error is applied with a probability
-    `1 - (px + py + pz)`.
+    Apply a Pauli error channel to each qubit.
 
-    This randomly selects one of the three Pauli operators X, Y, Z, weighted with the given probabilities in that order.
+    The probability of no error is `1 - (px + py + pz)`.
 
     Args:
-        probabilities (IList[float, Literal[3]]): A list of 3 probabilities corresponding to the probabilities `(p_x, p_y, p_z)` in that order.
+        px (float): Probability of applying X.
+        py (float): Probability of applying Y.
+        pz (float): Probability of applying Z.
         qubits (IList[Qubit, Any]): The list of qubits to which the noise channel is applied.
+
+    Example:
+        ```python
+        from bloqade import squin
+
+        @squin.kernel
+        def main():
+            q = squin.qalloc(2)
+            squin.broadcast.single_qubit_pauli_channel(1.0, 0.0, 0.0, q)
+            return squin.broadcast.measure(q)
+        ```
     """
     noise.single_qubit_pauli_channel(px, py, pz, qubits)
 

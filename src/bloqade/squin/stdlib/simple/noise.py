@@ -49,14 +49,26 @@ def depolarize2(p: float, control: Qubit, target: Qubit) -> None:
 @kernel
 def single_qubit_pauli_channel(px: float, py: float, pz: float, qubit: Qubit) -> None:
     """
-    Apply a Pauli error channel with weighted `px, py, pz`. No error is applied with a probability
-    `1 - (px + py + pz)`.
+    Apply a Pauli error channel to the qubit.
 
-    This randomly selects one of the three Pauli operators X, Y, Z, weighted with the given probabilities in that order.
+    The probability of no error is `1 - (px + py + pz)`.
 
     Args:
-        probabilities (IList[float, Literal[3]]): A list of 3 probabilities corresponding to the probabilities `(p_x, p_y, p_z)` in that order.
+        px (float): Probability of applying X.
+        py (float): Probability of applying Y.
+        pz (float): Probability of applying Z.
         qubit (Qubit): The qubit to which the noise channel is applied.
+
+    Example:
+        ```python
+        from bloqade import squin
+
+        @squin.kernel
+        def main():
+            q = squin.qalloc(1)
+            squin.single_qubit_pauli_channel(1.0, 0.0, 0.0, q[0])
+            return squin.broadcast.measure(q)
+        ```
     """
     broadcast.single_qubit_pauli_channel(px, py, pz, ilist.IList([qubit]))
 
