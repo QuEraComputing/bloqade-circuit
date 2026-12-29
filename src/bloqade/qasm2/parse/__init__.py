@@ -9,6 +9,19 @@ from .print import Printer as Printer
 from .visitor import Visitor as Visitor
 
 
+def __getattr__(name: str):
+    """Expose the parser and builder without requiring Lark at import time."""
+    if name == "Build":
+        from .build import Build
+
+        return Build
+    if name == "lark_parser":
+        from .parser import qasm2_parser
+
+        return qasm2_parser
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def loads(txt: str):
     """Parse QASM2 text into a syntax tree using the optional QASM2 extra."""
     # PyQrack uses the QASM2 types without needing the optional Lark parser.
