@@ -271,6 +271,19 @@ def test_nesting_lowered_circuit():
     main.print()
 
 
+@pytest.mark.parametrize("mask", [(), (True,)])
+def test_reject_measurement_confusion_map(mask):
+    q = cirq.LineQubit(0)
+    confusion_map = {(0,): np.array([[0.0, 1.0], [0.0, 1.0]])}
+    circuit = cirq.Circuit(
+        cirq.measure(q, invert_mask=mask, confusion_map=confusion_map)
+    )
+
+    with pytest.raises(lowering.BuildError, match="confusion_map.*Cirq") as exc:
+        load_circuit(circuit)
+    assert "XOR" not in str(exc.value)
+
+
 def test_reject_partial_measurement_invert_mask():
     q = cirq.LineQubit.range(3)
     circuit = cirq.Circuit(cirq.measure(q[2], q[0], q[1], invert_mask=(False, True)))
