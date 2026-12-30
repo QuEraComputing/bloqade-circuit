@@ -5,6 +5,17 @@ from bloqade.qasm2.parse import ast, loads
 OPENQASM2 = ast.OPENQASM(version=ast.Version(2, 0))
 
 
+def test_parser_imports():
+    from bloqade.qasm2 import parse
+    from bloqade.qasm2.parse import Build, lark_parser
+
+    assert parse.Build is Build
+    assert parse.lark_parser is lark_parser
+    assert not hasattr(parse, "unknown_parser")
+    source = "OPENQASM 2.0; qreg q[1];"
+    assert Build().build_mainprogram(lark_parser.parse(source)) == loads(source)
+
+
 def test_mainprogram():
     assert loads(textwrap.dedent("""
     OPENQASM 2.0;
