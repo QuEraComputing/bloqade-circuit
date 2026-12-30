@@ -11,6 +11,7 @@ def test_parser_imports():
 
     assert parse.Build is Build
     assert parse.lark_parser is lark_parser
+    assert not hasattr(parse, "unknown_parser")
     source = "OPENQASM 2.0; qreg q[1];"
     assert Build().build_mainprogram(lark_parser.parse(source)) == loads(source)
 
