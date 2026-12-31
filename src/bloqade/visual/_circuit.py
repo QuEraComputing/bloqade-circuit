@@ -58,7 +58,7 @@ def _constant(value: Any, *, scalar: bool = False) -> Any:
     # Keep Python callbacks and overloaded operators out of the traversal.
     if type(value) in (ir.PyAttr, ilist.IList):
         value = value.data
-    if type(value) in (bool, float, range, ir.Method):
+    if value is None or type(value) in (bool, float, range, ir.Method):
         return value
     if type(value) is int and value.bit_length() <= 128:
         return value

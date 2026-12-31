@@ -1,11 +1,16 @@
 import json
+from typing import Literal, cast
 
-from kirin import rewrite
+from kirin import ir, rewrite
+from kirin.dialects import ilist
 from kirin.dialects.scf.scf2cf import ScfToCfRule
 
 from bloqade import qubit, squin, native
 from bloqade.types import Qubit, Register
 from bloqade.visual._circuit import describe_circuit
+
+# The qalloc decorator loses its parameter type in static type checkers.
+allocate = cast(ir.Method[[int], Register], squin.qalloc)
 
 
 def gates(nodes):
@@ -62,7 +67,7 @@ def test_nonstandard_gate_group_and_forwarded_args():
 def test_measurement_feedback_and_nested_decisions():
     @squin.kernel
     def feedback(flag: bool):
-        q = squin.qalloc(3)
+        q = allocate(3)
         if squin.is_one(squin.measure(q[0])):
             if flag:
                 squin.x(q[1])
@@ -85,7 +90,7 @@ def test_measurement_feedback_and_nested_decisions():
 def test_structural_paths_remain_linear():
     @squin.kernel
     def many(flag: bool):
-        q = squin.qalloc(1)
+        q = allocate(1)
         for _ in range(25):
             if flag:
                 squin.x(q[0])
@@ -103,7 +108,7 @@ def test_structural_paths_remain_linear():
 def test_loop_bindings_and_dynamic_count():
     @squin.kernel
     def chain(n: int):
-        q = squin.qalloc(4)
+        q = allocate(4)
         for i in range(3):
             squin.cx(q[i], q[i + 1])
         for _ in range(n):
@@ -183,7 +188,7 @@ def test_preview_limits_are_explicit():
 def test_branch_with_quantum_result_routes_the_suffix_per_arm():
     @squin.kernel
     def choose(flag: bool):
-        q = squin.qalloc(2)
+        q = allocate(2)
         if flag:
             target = q[0]
         else:
@@ -249,7 +254,7 @@ def test_runtime_object_with_a_familiar_name_is_not_a_builtin():
 def test_unknown_allocation_shows_explicitly_indexed_wires():
     @squin.kernel
     def dynamic(n: int):
-        q = squin.qalloc(n)
+        q = allocate(n)
         squin.x(q[3])
         squin.h(q[3])
 
@@ -269,3 +274,118 @@ def test_noise_channel_reports_unsupported_effect():
     assert data["nodes"][0]["kind"] == "note"
     assert "Depolarize" in data["warnings"][0]
     assert gates(data["nodes"]) == [("H", [0])]
+
+
+def test_external_register_and_nested_call_wire_union():
+    @squin.kernel
+    def selected(q: Register, flag: bool):
+        for i in range(2):
+            squin.x(q[i])
+        if flag:
+            squin.z(q[3])
+        else:
+            squin.h(q[2])
+
+    @squin.kernel
+    def caller(q: ilist.IList[Qubit, Literal[4]], flag: bool):
+        selected(q, flag)
+
+    data = describe_circuit(caller)
+    assert not data["warnings"]
+    assert data["wires"] == ["q[0]", "q[1]", "q[2]", "q[3]"]
+    (call,) = data["nodes"]
+    assert call["wires"] == [0, 1, 2, 3]
+    loop, decision = call["body"]
+    assert [gates(layer) for layer in loop["iterations"]] == [
+        [("X", [0])],
+        [("X", [1])],
+    ]
+    assert gates(decision["then"]) == [("Z", [3])]
+    assert gates(decision["else"]) == [("H", [2])]
+
+
+def test_unfolded_register_operations_preserve_operand_order():
+    @squin.kernel(fold=False, typeinfer=False)
+    def shuffled():
+        q = squin.qalloc(4)
+        split = len(q) // 2
+        rotated = q[split:] + q[:split]
+        squin.broadcast.x(rotated)
+        squin.h(q[-1])
+
+    data = describe_circuit(shuffled)
+    assert not data["warnings"]
+    assert gates(data["nodes"]) == [
+        ("X", [2]),
+        ("X", [3]),
+        ("X", [0]),
+        ("X", [1]),
+        ("H", [3]),
+    ]
+
+
+def test_dynamic_dispatch_is_visible_and_does_not_hide_later_gates():
+    @squin.kernel(fold=False, typeinfer=False)
+    def call(fn: ir.Method, q: Qubit):
+        fn(q)
+        fn(q=q)
+        squin.z(q)
+
+    data = describe_circuit(call)
+    assert [node["kind"] for node in data["nodes"]] == ["note", "note", "gate"]
+    assert "Dynamic call" in data["warnings"][0]
+    assert "Keyword arguments" in data["warnings"][1]
+    assert gates(data["nodes"]) == [("Z", [0])]
+
+
+def test_mismatched_broadcast_is_not_truncated_to_the_shorter_register():
+    @squin.kernel(typeinfer=False)
+    def invalid():
+        q = squin.qalloc(3)
+        squin.broadcast.cx([q[0], q[1]], [q[2]])
+
+    data = describe_circuit(invalid)
+    assert not gates(data["nodes"])
+    assert "unequal register lengths" in data["warnings"][0]
+
+
+def test_gate_budget_counts_each_broadcast_target_in_each_iteration():
+    @squin.kernel
+    def too_many():
+        q = squin.qalloc(100)
+        for _ in range(101):
+            squin.broadcast.h(q)
+
+    data = describe_circuit(too_many)
+    assert data["nodes"][-1]["kind"] == "note"
+    assert "10,000-gate" in data["warnings"][0]
+
+
+def test_nested_loops_share_one_statement_budget():
+    @squin.kernel
+    def nested(q: Qubit):
+        for i in range(200):
+            for j in range(200):
+                squin.h(q)
+
+    data = describe_circuit(nested)
+    assert data["nodes"][-1]["kind"] == "note"
+    assert "operation preview limit" in data["warnings"][0]
+
+
+def test_oversized_collection_and_independent_allocation_limits():
+    @squin.kernel
+    def oversized():
+        return squin.qalloc(257)
+
+    @squin.kernel
+    def many_wires():
+        q = squin.qalloc(256)
+        return qubit.new(), q
+
+    collection = describe_circuit(oversized)
+    assert "Collection size" in collection["warnings"][0]
+    assert collection["wires"] == []
+    allocation = describe_circuit(many_wires)
+    assert "256-wire" in allocation["warnings"][0]
+    assert len(allocation["wires"]) == 256
