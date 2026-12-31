@@ -25,6 +25,10 @@ uv add bloqade-circuit
 
 ## Inspect a kernel
 
+[Run the example notebook](docs/kernel-views.ipynb) to explore measurement
+feedback, jump between circuit paths and inspect a Kirin method. Run
+`uv sync --frozen` from this checkout and select its `.venv` as the notebook kernel.
+
 `visual.draw` reads an existing Kirin method. It neither reruns the decorator
 nor executes the program. A gate kernel opens on **Circuit** with an **IR**
 tab. Other methods open directly on **IR**.
